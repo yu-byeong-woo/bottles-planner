@@ -39,6 +39,7 @@
 
 ## 로컬 실행 방법
 
+### 1. 프론트엔드 (React + Vite)
 1. 의존성 설치
    ```bash
    npm install
@@ -49,6 +50,7 @@
    ```
    - `VITE_GOOGLE_CLIENT_ID`: Google Cloud Console에서 발급받은 웹 OAuth 클라이언트 ID
    - `VITE_DEV_EMAIL_HASH`: 개발자 이메일의 SHA-256 해시 (`printf 'email@example.com' | shasum -a 256`)
+   - `VITE_BACKEND_URL`: Spring Boot 백엔드 주소 (로컬 개발 시 `http://localhost:8080`)
 3. 개발 서버 실행
    ```bash
    npm run dev
@@ -57,6 +59,18 @@
    ```bash
    npm run build
    ```
+
+### 2. 백엔드 (Spring Boot — 하이브리드 피드백/관리자 API)
+> **참고:** Java 21(JDK)이 설치되어 있어야 실행할 수 있습니다. (개인 일정·시간표·필기·가계부는 백엔드 없이도 Google Drive로 정상 동작합니다.)
+
+```bash
+cd backend
+APP_DEV_EMAIL_HASH=<개발자_이메일_SHA256_해시> ./gradlew bootRun
+```
+- `GET /api/health` — 서버 상태 확인
+- `POST /api/feedback` — 피드백 접수 (H2 DB 저장)
+- `GET /api/admin/feedback` — 개발자(Google OAuth 토큰 서버 검증) 전용 피드백 목록 조회
+- `PATCH /api/admin/feedback/{id}` — 개발자 전용 피드백 상태 변경
 
 ---
 

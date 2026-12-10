@@ -8,6 +8,9 @@ dist/
 dist-ssr/
 *.local
 *.tsbuildinfo
+backend/build/
+backend/.gradle/
+backend/data/
 
 # Environment & Secrets (NEVER commit actual keys/hashes/credentials)
 .env

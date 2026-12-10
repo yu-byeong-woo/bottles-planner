@@ -24,7 +24,7 @@ import {
   sha256Hex,
   verifyPassword,
 } from '../services/crypto';
-import { signInWithGoogle, signOutGoogle } from '../services/auth';
+import { getAccessToken, signInWithGoogle, signOutGoogle } from '../services/auth';
 import {
   DriveFileMeta,
   listAppDataFiles,
@@ -723,11 +723,29 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       expenses: prev.expenses.filter((e) => e.id !== id),
     }));
 
+  // 개발자 로그인 시 Spring Boot 백엔드에서 피드백 목록 조회
+  useEffect(() => {
+    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    const token = getAccessToken();
+    if (!backendUrl || !authUser?.isDeveloper || !token) return;
+    fetch(`${backendUrl}/api/admin/feedback`, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((list: FeedbackItem[] | null) => {
+        if (Array.isArray(list)) {
+          setFeedbacks(list);
+          saveFeedbacks(list);
+        }
+      })
+      .catch(() => {});
+  }, [authUser]);
+
   // 피드백
   const submitFeedback = async (category: FeedbackItem['category'], message: string) => {
     const clean = message.trim();
     if (!clean) return;
-    const item: FeedbackItem = {
+    let item: FeedbackItem = {
       id: uid(),
       category,
       message: clean,
@@ -735,6 +753,31 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       createdAt: Date.now(),
       authorLabel: authUser?.name || config.profile.displayName || '익명 사용자',
     };
+
+    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    if (backendUrl) {
+      try {
+        const token = getAccessToken();
+        const res = await fetch(`${backendUrl}/api/feedback`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            category: item.category,
+            message: item.message,
+            authorLabel: item.authorLabel,
+          }),
+        });
+        if (res.ok) {
+          item = (await res.json()) as FeedbackItem;
+        }
+      } catch {
+        // 백엔드 미실행 시 로컬 저장으로 폴백
+      }
+    }
+
     const next = [item, ...feedbacks];
     setFeedbacks(next);
     saveFeedbacks(next);
@@ -763,6 +806,19 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     const next = feedbacks.map((f) => (f.id === id ? { ...f, status } : f));
     setFeedbacks(next);
     saveFeedbacks(next);
+
+    const backendUrl = import.meta.env.VITE_BACKEND_URL;
+    const token = getAccessToken();
+    if (backendUrl && token) {
+      fetch(`${backendUrl}/api/admin/feedback/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ status }),
+      }).catch(() => {});
+    }
   };
 
   // 백업 내보내기 / 가져오기
