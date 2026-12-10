@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { PlannerProvider, usePlanner } from './store/PlannerContext';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
+import { LoginPage } from './components/LoginPage';
 import { SettingsModal } from './components/SettingsModal';
 import { DevConsoleModal } from './components/DevConsoleModal';
 import { LegalModal } from './components/LegalModal';
@@ -14,11 +15,12 @@ import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 
 const PlannerAppShell: React.FC = () => {
-  const { ready, isLocked, activeTab, toastMsg, conflictRemoteTime, resolveConflict } =
+  const { ready, isLocked, authUser, activeTab, toastMsg, conflictRemoteTime, resolveConflict } =
     usePlanner();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
+  const [localContinue, setLocalContinue] = useState(false);
 
   if (!ready) {
     return (
@@ -30,6 +32,23 @@ const PlannerAppShell: React.FC = () => {
 
   if (isLocked) {
     return <LockScreen />;
+  }
+
+  if (authUser?.mode !== 'google' && !localContinue) {
+    return (
+      <>
+        <LoginPage
+          onContinueLocal={() => setLocalContinue(true)}
+          onOpenLegal={() => setLegalOpen(true)}
+        />
+        <LegalModal open={legalOpen} onClose={() => setLegalOpen(false)} />
+        {toastMsg && (
+          <div className="toast" role="status">
+            {toastMsg}
+          </div>
+        )}
+      </>
+    );
   }
 
   return (

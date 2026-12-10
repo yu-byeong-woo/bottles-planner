@@ -6,12 +6,24 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-10-v022',
+    version: 'v0.2.2',
+    category: '업데이트',
+    title: '전용 로그인(시작) 페이지 추가',
+    createdAt: '2026-12-10',
+    pinned: true,
+    items: [
+      '서비스 링크 접속 시 Google 계정 연동 및 로컬 체험을 선택할 수 있는 전용 로그인 화면을 추가했습니다.',
+      '로그인 화면에서도 개인정보 처리 안내 및 이용약관(면책)을 바로 확인할 수 있습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-10-v021',
     version: 'v0.2.1',
     category: '안내',
     title: '개인정보 처리 안내 · 이용약관 및 보안 강화',
     createdAt: '2026-12-10',
-    pinned: true,
+    pinned: false,
     items: [
       '앱 하단에 개인정보 처리 안내 및 이용약관(면책) 모달을 추가했습니다.',
       '로컬 잠금 화면에 비밀번호 5회 연속 오류 시 30초 입력 제한(무차별 대입 방지)을 적용했습니다.',
