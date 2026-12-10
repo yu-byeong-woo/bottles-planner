@@ -1,0 +1,9 @@
+{
+  "name": "Planner — 개인 장기 웹 플래너",
+  "short_name": "Planner",
+  "description": "일정, 투두, 대학 시간표, 필기 강의노트, 가계부를 내 Google Drive에 저장하는 웹 플래너",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#4F46E5"
+}
