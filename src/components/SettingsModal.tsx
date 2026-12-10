@@ -108,7 +108,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               {authUser?.mode === 'google' ? 'Google 계정 다시 연결' : 'Google 계정 로그인'}
             </button>
             {authUser?.mode === 'google' && (
-              <button className="btn-line" onClick={syncWithDrive}>
+              <button className="btn-line" onClick={() => syncWithDrive()}>
                 <RefreshCw size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
                 지금 동기화
               </button>

@@ -79,7 +79,7 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
               <Database size={15} /> Google Drive `appDataFolder` 파일 목록
             </strong>
             {authUser.mode === 'google' && (
-              <button className="pill-btn" onClick={syncWithDrive}>
+              <button className="pill-btn" onClick={() => syncWithDrive()}>
                 <RefreshCw size={13} /> 새로고침
               </button>
             )}

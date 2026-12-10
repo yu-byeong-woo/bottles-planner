@@ -26,6 +26,7 @@ import {
 } from '../services/crypto';
 import { getAccessToken, signInWithGoogle, signOutGoogle } from '../services/auth';
 import {
+  ConflictError,
   DriveFileMeta,
   listAppDataFiles,
   readDriveJson,
@@ -70,7 +71,9 @@ interface PlannerContextValue {
   unlockWithPin: (pin: string) => Promise<boolean>;
   setLockPin: (pin: string) => Promise<void>;
   removeLockPin: () => Promise<void>;
-  syncWithDrive: () => Promise<void>;
+  syncWithDrive: (forceOverwrite?: boolean) => Promise<void>;
+  conflictRemoteTime: string | null;
+  resolveConflict: (choice: 'remote' | 'local') => Promise<void>;
 
   // Profile / Theme
   setDisplayName: (name: string) => void;
@@ -145,6 +148,7 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [conflictRemoteTime, setConflictRemoteTime] = useState<string | null>(null);
   const [syncLogs, setSyncLogs] = useState<SyncLogEntry[]>([]);
   const [driveFiles, setDriveFiles] = useState<DriveFileMeta[]>([]);
   const [feedbacks, setFeedbacks] = useState<FeedbackItem[]>(() => loadFeedbacks());
@@ -153,6 +157,7 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const driveMetaRef = useRef<Record<string, { id: string; modifiedTime: string }>>({});
   const toastTimer = useRef<number | undefined>(undefined);
   const saveTimer = useRef<number | undefined>(undefined);
+  const driveSyncTimer = useRef<number | undefined>(undefined);
 
   const addLog = useCallback((level: SyncLogEntry['level'], message: string) => {
     setSyncLogs((prev) => [{ id: uid(), time: Date.now(), level, message }, ...prev].slice(0, 40));
@@ -219,90 +224,149 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }, 300);
   }, [ready, isLocked, config, yearData, notesIndex, activeNote, pinSecret]);
 
-  const syncWithDrive = useCallback(async () => {
-    if (!authUser || authUser.mode !== 'google') {
-      showToast('Google 로그인 후 동기화할 수 있어요.');
-      return;
-    }
-    setSyncStatus('saving');
-    try {
-      const files = await listAppDataFiles();
-      setDriveFiles(files);
-      const map: Record<string, DriveFileMeta> = {};
-      files.forEach((f) => {
-        map[f.name] = f;
-      });
+  const syncWithDrive = useCallback(
+    async (forceOverwrite = false) => {
+      if (!authUser || authUser.mode !== 'google') {
+        showToast('Google 로그인 후 동기화할 수 있어요.');
+        return;
+      }
+      setSyncStatus('saving');
+      try {
+        const files = await listAppDataFiles();
+        setDriveFiles(files);
+        const map: Record<string, DriveFileMeta> = {};
+        files.forEach((f) => {
+          map[f.name] = f;
+        });
 
-      const cfgFile = map['config.json'];
-      let nextCfg = config;
-      if (cfgFile) {
-        const remoteCfg = await readDriveJson<ConfigData>(cfgFile.id);
-        if (remoteCfg.updatedAt > config.updatedAt) {
-          nextCfg = remoteCfg;
+        const cfgFile = map['config.json'];
+        let nextCfg = config;
+        if (cfgFile && !forceOverwrite) {
+          const remoteCfg = await readDriveJson<ConfigData>(cfgFile.id);
+          if (remoteCfg.updatedAt > config.updatedAt) {
+            nextCfg = remoteCfg;
+            setConfig(remoteCfg);
+            addLog('info', 'Drive에서 최신 config.json을 불러왔습니다.');
+          }
+        }
+        const savedCfg = await upsertDriveJson(
+          'config.json',
+          nextCfg,
+          cfgFile?.id,
+          driveMetaRef.current['config.json']?.modifiedTime,
+          forceOverwrite
+        );
+        driveMetaRef.current['config.json'] = {
+          id: savedCfg.id,
+          modifiedTime: savedCfg.modifiedTime,
+        };
+
+        const yearFileName = `year-${yearData.year}.json`;
+        const yFile = map[yearFileName];
+        let nextYear = yearData;
+        if (yFile && !forceOverwrite) {
+          const remoteYear = await readDriveJson<YearData>(yFile.id);
+          if (remoteYear.updatedAt > yearData.updatedAt) {
+            nextYear = remoteYear;
+            setYearData(remoteYear);
+            addLog('info', `Drive에서 최신 ${yearFileName}을 불러왔습니다.`);
+          }
+        }
+        const savedYear = await upsertDriveJson(
+          yearFileName,
+          nextYear,
+          yFile?.id,
+          driveMetaRef.current[yearFileName]?.modifiedTime,
+          forceOverwrite
+        );
+        driveMetaRef.current[yearFileName] = {
+          id: savedYear.id,
+          modifiedTime: savedYear.modifiedTime,
+        };
+
+        const savedIdx = await upsertDriveJson(
+          'notes-index.json',
+          notesIndex,
+          map['notes-index.json']?.id
+        );
+        driveMetaRef.current['notes-index.json'] = {
+          id: savedIdx.id,
+          modifiedTime: savedIdx.modifiedTime,
+        };
+
+        if (activeNote) {
+          const noteName = `note-${activeNote.id}.json`;
+          await upsertDriveJson(noteName, activeNote, map[noteName]?.id);
+        }
+
+        const refreshed = await listAppDataFiles();
+        setDriveFiles(refreshed);
+        setConflictRemoteTime(null);
+        setSyncStatus('synced');
+        addLog('info', 'Google Drive 동기화 완료');
+      } catch (err) {
+        if (err instanceof ConflictError) {
+          setSyncStatus('conflict');
+          setConflictRemoteTime(err.remoteModifiedTime);
+          addLog('warn', `동시 수정 충돌 감지 (${err.remoteModifiedTime})`);
+          return;
+        }
+        setSyncStatus('error');
+        const msg = err instanceof Error ? err.message : '동기화 오류';
+        addLog('error', msg);
+        showToast(msg);
+      }
+    },
+    [authUser, config, yearData, notesIndex, activeNote, addLog, showToast]
+  );
+
+  const resolveConflict = useCallback(
+    async (choice: 'remote' | 'local') => {
+      if (choice === 'local') {
+        await syncWithDrive(true);
+        showToast('내 변경사항으로 Drive를 업데이트했습니다.');
+        return;
+      }
+      // remote 선택 시 원격 최신 데이터를 강제 로드
+      try {
+        const files = await listAppDataFiles();
+        const cfgFile = files.find((f) => f.name === 'config.json');
+        const yFile = files.find((f) => f.name === `year-${yearData.year}.json`);
+        if (cfgFile) {
+          const remoteCfg = await readDriveJson<ConfigData>(cfgFile.id);
           setConfig(remoteCfg);
-          addLog('info', 'Drive에서 최신 config.json을 불러왔습니다.');
+          driveMetaRef.current['config.json'] = {
+            id: cfgFile.id,
+            modifiedTime: cfgFile.modifiedTime,
+          };
         }
-      }
-      const savedCfg = await upsertDriveJson(
-        'config.json',
-        nextCfg,
-        cfgFile?.id,
-        driveMetaRef.current['config.json']?.modifiedTime
-      );
-      driveMetaRef.current['config.json'] = {
-        id: savedCfg.id,
-        modifiedTime: savedCfg.modifiedTime,
-      };
-
-      const yearFileName = `year-${yearData.year}.json`;
-      const yFile = map[yearFileName];
-      let nextYear = yearData;
-      if (yFile) {
-        const remoteYear = await readDriveJson<YearData>(yFile.id);
-        if (remoteYear.updatedAt > yearData.updatedAt) {
-          nextYear = remoteYear;
+        if (yFile) {
+          const remoteYear = await readDriveJson<YearData>(yFile.id);
           setYearData(remoteYear);
-          addLog('info', `Drive에서 최신 ${yearFileName}을 불러왔습니다.`);
+          driveMetaRef.current[`year-${yearData.year}.json`] = {
+            id: yFile.id,
+            modifiedTime: yFile.modifiedTime,
+          };
         }
+        setConflictRemoteTime(null);
+        setSyncStatus('synced');
+        showToast('Drive의 최신 데이터를 불러왔습니다.');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '원격 데이터 불러오기 실패');
       }
-      const savedYear = await upsertDriveJson(
-        yearFileName,
-        nextYear,
-        yFile?.id,
-        driveMetaRef.current[yearFileName]?.modifiedTime
-      );
-      driveMetaRef.current[yearFileName] = {
-        id: savedYear.id,
-        modifiedTime: savedYear.modifiedTime,
-      };
+    },
+    [syncWithDrive, yearData.year, showToast]
+  );
 
-      const savedIdx = await upsertDriveJson(
-        'notes-index.json',
-        notesIndex,
-        map['notes-index.json']?.id
-      );
-      driveMetaRef.current['notes-index.json'] = {
-        id: savedIdx.id,
-        modifiedTime: savedIdx.modifiedTime,
-      };
-
-      if (activeNote) {
-        const noteName = `note-${activeNote.id}.json`;
-        await upsertDriveJson(noteName, activeNote, map[noteName]?.id);
-      }
-
-      const refreshed = await listAppDataFiles();
-      setDriveFiles(refreshed);
-      setSyncStatus('synced');
-      addLog('info', 'Google Drive 동기화 완료');
-      showToast('Google Drive와 동기화되었습니다.');
-    } catch (err) {
-      setSyncStatus('error');
-      const msg = err instanceof Error ? err.message : '동기화 오류';
-      addLog('error', msg);
-      showToast(msg);
-    }
-  }, [authUser, config, yearData, notesIndex, activeNote, addLog, showToast]);
+  // Google 로그인 상태일 때 변경 후 2.5초 디바운싱 자동 동기화
+  useEffect(() => {
+    if (!ready || isLocked || authUser?.mode !== 'google' || syncStatus === 'conflict') return;
+    window.clearTimeout(driveSyncTimer.current);
+    driveSyncTimer.current = window.setTimeout(() => {
+      syncWithDrive(false);
+    }, 2500);
+    return () => window.clearTimeout(driveSyncTimer.current);
+  }, [ready, isLocked, authUser, config, yearData, notesIndex, activeNote, syncStatus, syncWithDrive]);
 
   const loginGoogle = useCallback(async () => {
     try {
@@ -924,6 +988,8 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setLockPin,
         removeLockPin,
         syncWithDrive,
+        conflictRemoteTime,
+        resolveConflict,
         setDisplayName,
         setTheme,
         addEvent,

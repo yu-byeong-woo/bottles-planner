@@ -12,7 +12,8 @@ import { MoneyPage } from './pages/MoneyPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 
 const PlannerAppShell: React.FC = () => {
-  const { ready, isLocked, activeTab, toastMsg } = usePlanner();
+  const { ready, isLocked, activeTab, toastMsg, conflictRemoteTime, resolveConflict } =
+    usePlanner();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
 
@@ -58,6 +59,26 @@ const PlannerAppShell: React.FC = () => {
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <DevConsoleModal open={devOpen} onClose={() => setDevOpen(false)} />
+
+      {conflictRemoteTime && (
+        <div className="modal-backdrop">
+          <div className="modal-box">
+            <h2 style={{ marginTop: 0 }}>다른 기기에서 먼저 수정된 기록이 있습니다</h2>
+            <p className="muted" style={{ fontSize: 13.5 }}>
+              Google Drive에 더 최신 변경사항(
+              {new Date(conflictRemoteTime).toLocaleString()})이 감지되었습니다. 어떤 기록을 유지할까요?
+            </p>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+              <button className="btn-primary" onClick={() => resolveConflict('remote')}>
+                Drive 최신 데이터 불러오기
+              </button>
+              <button className="btn-danger" onClick={() => resolveConflict('local')}>
+                내 현재 변경사항으로 덮어쓰기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {toastMsg && (
         <div className="toast" role="status">
