@@ -1,44 +1,48 @@
 :root {
-  --bg: #F8FAFC;
-  --bg-accent: radial-gradient(900px 420px at 0% -10%, rgba(79, 70, 229, 0.08), transparent 60%),
-    radial-gradient(800px 420px at 100% 0%, rgba(14, 165, 233, 0.07), transparent 55%);
+  --bg: #F3F6FB;
+  --bg-accent: radial-gradient(920px 440px at 8% -10%, rgba(79, 70, 229, 0.1), transparent 60%),
+    radial-gradient(840px 440px at 95% 0%, rgba(14, 165, 233, 0.08), transparent 55%);
   --surface: #FFFFFF;
-  --surface-subtle: #F1F5F9;
+  --surface-subtle: #F4F7FC;
   --ink: #0F172A;
   --muted: #64748B;
   --faint: #94A3B8;
   --line: #E2E8F0;
   --primary: #4F46E5;
+  --primary-grad: linear-gradient(135deg, #4F46E5 0%, #6366F1 100%);
   --primary-soft: #EEF2FF;
   --primary-ink: #FFFFFF;
   --danger: #EF4444;
   --danger-soft: #FEF2F2;
   --success: #10B981;
   --warning: #F59E0B;
-  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.06);
-  --radius-lg: 20px;
-  --radius-md: 14px;
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card: 0 6px 18px rgba(15, 23, 42, 0.06), 0 2px 6px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 12px 30px rgba(15, 23, 42, 0.08), 0 4px 10px rgba(15, 23, 42, 0.04);
+  --radius-lg: 22px;
+  --radius-md: 15px;
   --radius-sm: 10px;
 }
 
 [data-theme='dark'] {
   --bg: #0B1120;
-  --bg-accent: radial-gradient(900px 420px at 0% -10%, rgba(99, 102, 241, 0.14), transparent 60%),
-    radial-gradient(800px 420px at 100% 0%, rgba(14, 165, 233, 0.1), transparent 55%);
-  --surface: #1E293B;
+  --bg-accent: radial-gradient(920px 440px at 8% -10%, rgba(99, 102, 241, 0.16), transparent 60%),
+    radial-gradient(840px 440px at 95% 0%, rgba(14, 165, 233, 0.12), transparent 55%);
+  --surface: #162032;
   --surface-subtle: #0F172A;
   --ink: #F1F5F9;
   --muted: #94A3B8;
   --faint: #64748B;
-  --line: #334155;
+  --line: #293548;
   --primary: #6366F1;
-  --primary-soft: rgba(99, 102, 241, 0.18);
+  --primary-grad: linear-gradient(135deg, #6366F1 0%, #818CF8 100%);
+  --primary-soft: rgba(99, 102, 241, 0.2);
   --primary-ink: #FFFFFF;
   --danger: #F87171;
   --danger-soft: rgba(239, 68, 68, 0.16);
   --success: #34D399;
   --warning: #FBBF24;
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
-  --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 8px 22px rgba(0, 0, 0, 0.36), 0 2px 6px rgba(0, 0, 0, 0.22);
+  --shadow-md: 0 14px 34px rgba(0, 0, 0, 0.45);
 }

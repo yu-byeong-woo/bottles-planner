@@ -1,4 +1,21 @@
-export type TabKey = 'today' | 'calendar' | 'timetable' | 'notes' | 'money' | 'feedback';
+export type TabKey =
+  | 'today'
+  | 'calendar'
+  | 'timetable'
+  | 'notes'
+  | 'money'
+  | 'notices'
+  | 'feedback';
+
+export interface NoticeItem {
+  id: string;
+  version: string;
+  category: '업데이트' | '버그수정' | '안내';
+  title: string;
+  items: string[];
+  createdAt: string;
+  pinned?: boolean;
+}
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 

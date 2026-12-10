@@ -1,17 +1,110 @@
-import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  GraduationCap,
+  Instagram,
+  LocateFixed,
+  MapPin,
+  RefreshCw,
+  Search,
+  Trash2,
+  Youtube,
+} from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
 import {
+  PRESET_CITIES,
+  WeatherData,
+  WeatherKind,
+  WeatherLocation,
+  fetchWeather,
+  loadWeatherLocation,
+  saveWeatherLocation,
+  searchWeatherCity,
+} from '../services/weather';
+import { buildMoonLitPath, getCelestialState } from '../utils/celestial';
+import {
   HOLIDAYS,
+  SUN_WEEKDAYS,
   WEEKDAYS,
   addDays,
   formatMd,
   formatMdw,
   parseDate,
+  shiftMonth,
+  sundayWeekStart,
+  sundayWeekdayIndex,
   todayYmd,
-  weekStart,
   weekdayIndex,
 } from '../utils/date';
+
+const renderWeatherSvg = (kind: WeatherKind) => {
+  if (kind === 'clear') {
+    return (
+      <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="24" cy="24" r="10" fill="#F59E0B" />
+        <g stroke="#F59E0B" strokeWidth="2.8" strokeLinecap="round">
+          <line x1="24" y1="4" x2="24" y2="9" />
+          <line x1="24" y1="39" x2="24" y2="44" />
+          <line x1="4" y1="24" x2="9" y2="24" />
+          <line x1="39" y1="24" x2="44" y2="24" />
+          <line x1="10" y1="10" x2="14" y2="14" />
+          <line x1="34" y1="34" x2="38" y2="38" />
+          <line x1="38" y1="10" x2="34" y2="14" />
+          <line x1="14" y1="34" x2="10" y2="38" />
+        </g>
+      </svg>
+    );
+  }
+  if (kind === 'partly') {
+    return (
+      <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+        <circle cx="18" cy="18" r="8" fill="#FBBF24" />
+        <path
+          d="M16 36h18a7 7 0 0 0 1-13.9A9 9 0 0 0 17.5 21 6.5 6.5 0 0 0 16 36Z"
+          fill="#CBD5E1"
+        />
+      </svg>
+    );
+  }
+  if (kind === 'rain' || kind === 'thunder') {
+    return (
+      <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+        <path
+          d="M14 29h20a7 7 0 0 0 1-13.9A9 9 0 0 0 17.5 14 6.5 6.5 0 0 0 14 29Z"
+          fill="#94A3B8"
+        />
+        <g stroke="#38BDF8" strokeWidth="2.6" strokeLinecap="round">
+          <line x1="18" y1="33" x2="16" y2="40" />
+          <line x1="25" y1="33" x2="23" y2="40" />
+          <line x1="32" y1="33" x2="30" y2="40" />
+        </g>
+      </svg>
+    );
+  }
+  if (kind === 'snow') {
+    return (
+      <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+        <path
+          d="M14 29h20a7 7 0 0 0 1-13.9A9 9 0 0 0 17.5 14 6.5 6.5 0 0 0 14 29Z"
+          fill="#CBD5E1"
+        />
+        <circle cx="18" cy="36" r="2.2" fill="#7DD3FC" />
+        <circle cx="25" cy="39" r="2.2" fill="#7DD3FC" />
+        <circle cx="32" cy="36" r="2.2" fill="#7DD3FC" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="38" height="38" viewBox="0 0 48 48" aria-hidden="true">
+      <path
+        d="M14 33h20a7 7 0 0 0 1-13.9A9 9 0 0 0 17.5 18 6.5 6.5 0 0 0 14 33Z"
+        fill="#94A3B8"
+      />
+    </svg>
+  );
+};
 
 export const TodayPage: React.FC = () => {
   const {
@@ -37,10 +130,88 @@ export const TodayPage: React.FC = () => {
   const [schedRepeat, setSchedRepeat] = useState(false);
   const [todoTitle, setTodoTitle] = useState('');
   const [todoPriority, setTodoPriority] = useState<'normal' | 'high'>('normal');
+  const [now, setNow] = useState(() => new Date());
+  const weekStripRef = useRef<HTMLDivElement | null>(null);
+  const selectedDayRef = useRef<HTMLButtonElement | null>(null);
+  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const weatherRef = useRef<HTMLDivElement | null>(null);
+
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerYm, setPickerYm] = useState(() => selectedDate.slice(0, 7));
+
+  const [weatherLoc, setWeatherLoc] = useState<WeatherLocation>(() => loadWeatherLocation());
+  const [weather, setWeather] = useState<WeatherData | null>(null);
+  const [weatherOpen, setWeatherOpen] = useState(false);
+  const [cityQuery, setCityQuery] = useState('');
+  const [cityResults, setCityResults] = useState<WeatherLocation[]>([]);
+  const [weatherLoading, setWeatherLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const loadWeatherNow = async (loc: WeatherLocation) => {
+    setWeatherLoading(true);
+    try {
+      const data = await fetchWeather(loc.lat, loc.lon);
+      setWeather(data);
+    } catch {
+      // keep previous weather if offline
+    } finally {
+      setWeatherLoading(false);
+    }
+  };
+
+  // 서버(앱) 켜져있는 동안 5분 간격 실시간 날씨 자동 업데이트
+  useEffect(() => {
+    loadWeatherNow(weatherLoc);
+    const id = window.setInterval(() => loadWeatherNow(weatherLoc), 5 * 60 * 1000);
+    return () => window.clearInterval(id);
+  }, [weatherLoc]);
+
+  useEffect(() => {
+    const onOutsideClick = (e: MouseEvent) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
+        setPickerOpen(false);
+      }
+      if (weatherRef.current && !weatherRef.current.contains(e.target as Node)) {
+        setWeatherOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onOutsideClick);
+    return () => document.removeEventListener('mousedown', onOutsideClick);
+  }, []);
 
   const today = todayYmd();
   const wIdx = weekdayIndex(selectedDate);
-  const ws = weekStart(selectedDate);
+  const ws = sundayWeekStart(selectedDate);
+  const [stripAnchor, setStripAnchor] = useState(() => sundayWeekStart(todayYmd()));
+
+  useEffect(() => {
+    const startBound = addDays(stripAnchor, -14);
+    const endBound = addDays(stripAnchor, 20);
+    if (selectedDate < startBound || selectedDate > endBound) {
+      setStripAnchor(ws);
+    }
+  }, [selectedDate, stripAnchor, ws]);
+
+  useEffect(() => {
+    selectedDayRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      inline: 'center',
+      block: 'nearest',
+    });
+  }, [selectedDate, stripAnchor]);
+
+  const scrollStrip = (dir: -1 | 1) => {
+    const el = weekStripRef.current;
+    if (!el) return;
+    const step = Math.max(240, el.clientWidth * 0.75);
+    el.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+
+  const stripDays = Array.from({ length: 35 }, (_, i) => addDays(stripAnchor, i - 14));
 
   // 해당 날짜의 투두 + 일정 진행률 계산
   const getDayStats = (d: string) => {
@@ -115,22 +286,25 @@ export const TodayPage: React.FC = () => {
     );
   }
 
-  const hr = new Date().getHours();
+  const hr = now.getHours();
+  const timeText = `${String(hr).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  const celestial = getCelestialState(now);
+
   const greet =
     selectedDate !== today
       ? `${formatMd(selectedDate)}의 계획`
       : hr < 12
-        ? '좋은 아침이에요'
+        ? '좋은 아침입니다'
         : hr < 18
-          ? '좋은 오후예요'
-          : '좋은 저녁이에요';
+          ? '좋은 오후입니다'
+          : '좋은 저녁입니다';
 
   const schedPct = stats.total ? (stats.schedDone / stats.total) * 100 : 0;
   const todoPct = stats.total ? (stats.todoDone / stats.total) * 100 : 0;
 
   return (
     <>
-      {/* 상단 히어로 + 투두·일정 진행률 도넛 */}
+      {/* 상단 히어로 + 시간대별 태양·달 위상 위젯 */}
       <section className="card hero-card">
         <div>
           <h1>
@@ -146,103 +320,357 @@ export const TodayPage: React.FC = () => {
           </p>
         </div>
 
-        <div
-          className="donut"
-          style={{
-            background: stats.total
-              ? `conic-gradient(var(--primary) 0% ${todoPct}%, #0EA5E9 ${todoPct}% ${todoPct + schedPct}%, var(--line) ${todoPct + schedPct}% 100%)`
-              : 'var(--line)',
-          }}
-        >
-          <div className="donut-inner">
+        <div className="hero-widgets">
+          <div className={`celestial-widget sky-${celestial.skyMode}`} aria-label={celestial.label}>
+          {celestial.isSun ? (
+            <svg width="56" height="56" viewBox="0 0 80 80" aria-hidden="true">
+              <defs>
+                <radialGradient id="sunGlow" cx="50%" cy="50%" r="50%">
+                  <stop
+                    offset="0%"
+                    stopColor={celestial.skyMode === 'sunset' ? '#FB923C' : '#FDE047'}
+                  />
+                  <stop
+                    offset="100%"
+                    stopColor={celestial.skyMode === 'sunset' ? '#EA580C' : '#F59E0B'}
+                  />
+                </radialGradient>
+              </defs>
+              <g
+                stroke={celestial.skyMode === 'sunset' ? '#FB923C' : '#F59E0B'}
+                strokeWidth="3.2"
+                strokeLinecap="round"
+                opacity="0.85"
+              >
+                <line x1="40" y1="6" x2="40" y2="14" />
+                <line x1="40" y1="66" x2="40" y2="74" />
+                <line x1="6" y1="40" x2="14" y2="40" />
+                <line x1="66" y1="40" x2="74" y2="40" />
+                <line x1="16" y1="16" x2="22" y2="22" />
+                <line x1="58" y1="58" x2="64" y2="64" />
+                <line x1="64" y1="16" x2="58" y2="22" />
+                <line x1="22" y1="58" x2="16" y2="64" />
+              </g>
+              <circle cx="40" cy="40" r="19" fill="url(#sunGlow)" />
+            </svg>
+          ) : (
+            <svg width="56" height="56" viewBox="0 0 80 80" aria-hidden="true">
+              <circle cx="15" cy="18" r="1.4" fill="#E2E8F0" opacity="0.8" />
+              <circle cx="66" cy="20" r="1.8" fill="#FDE68A" opacity="0.9" />
+              <circle cx="62" cy="60" r="1.2" fill="#E2E8F0" opacity="0.7" />
+              <circle cx="20" cy="63" r="1.5" fill="#CBD5E1" opacity="0.7" />
+              <circle cx="40" cy="40" r="22" fill="#1E293B" stroke="#475569" strokeWidth="1.2" />
+              <path d={buildMoonLitPath(celestial.moonPhase, 40, 40, 22)} fill="#FEF08A" />
+            </svg>
+          )}
+          <div className="celestial-meta">
             <strong>
-              {stats.done}/{stats.total}
+              {timeText} · {celestial.label}
             </strong>
-            완료
+            <span className="muted">{celestial.subLabel}</span>
           </div>
         </div>
 
-        <div>
-          <div className="big-pct">{stats.pct}%</div>
-          <div style={{ display: 'grid', gap: 6, marginTop: 12, fontSize: 13.5 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <i
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    background: 'var(--primary)',
-                    display: 'inline-block',
-                  }}
-                />
-                투두 리스트
-              </span>
-              <span className="cnt">
-                {stats.todoDone}/{stats.todoTotal}
-              </span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 16 }}>
-              <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <i
-                  style={{
-                    width: 10,
-                    height: 10,
-                    borderRadius: '50%',
-                    background: '#0EA5E9',
-                    display: 'inline-block',
-                  }}
-                />
-                오늘 일정
-              </span>
-              <span className="cnt">
-                {stats.schedDone}/{stats.schedTotal}
+        <div className="hero-right" ref={weatherRef}>
+          <button
+            type="button"
+            className="weather-widget"
+            onClick={() => setWeatherOpen((v) => !v)}
+            title="클릭하여 위치 변경 및 실시간 날씨 새로고침"
+          >
+            {renderWeatherSvg(weather?.kind || 'clear')}
+            <div className="celestial-meta">
+              <strong style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                <MapPin size={13} />
+                {weatherLoc.name} · {weather ? `${weather.temp}°C` : '로딩중'}
+              </strong>
+              <span className="muted">
+                {weather
+                  ? `${weather.label} · 체감 ${weather.feelsLike}° · 습도 ${weather.humidity}%`
+                  : '실시간 날씨 연결 중'}
               </span>
             </div>
+          </button>
+
+          {weatherOpen && (
+            <div className="weather-popover">
+              <div className="card-head" style={{ marginBottom: 10, paddingBottom: 8 }}>
+                <strong style={{ fontSize: 13.5 }}>실시간 날씨 위치 설정</strong>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  style={{ padding: '4px 9px', fontSize: 12 }}
+                  onClick={() => loadWeatherNow(weatherLoc)}
+                >
+                  <RefreshCw size={12} className={weatherLoading ? 'spin' : ''} /> 갱신
+                </button>
+              </div>
+
+              <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                <input
+                  className="input"
+                  style={{ flex: 1, padding: '6px 10px', fontSize: 13 }}
+                  placeholder="도시 검색 (예: 서울, 익산, 부산)"
+                  value={cityQuery}
+                  onChange={(e) => setCityQuery(e.target.value)}
+                  onKeyDown={async (e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      setCityResults(await searchWeatherCity(cityQuery));
+                    }
+                  }}
+                />
+                <button
+                  type="button"
+                  className="pill-btn"
+                  onClick={async () => setCityResults(await searchWeatherCity(cityQuery))}
+                  aria-label="도시 검색"
+                >
+                  <Search size={13} />
+                </button>
+              </div>
+
+              {cityResults.length > 0 && (
+                <div style={{ display: 'grid', gap: 4, marginBottom: 8 }}>
+                  {cityResults.map((c, idx) => (
+                    <button
+                      key={`${c.name}-${idx}`}
+                      type="button"
+                      className="pill-btn"
+                      style={{ justifyContent: 'space-between', borderRadius: 10 }}
+                      onClick={() => {
+                        setWeatherLoc(c);
+                        saveWeatherLocation(c);
+                        setCityResults([]);
+                        setCityQuery('');
+                        setWeatherOpen(false);
+                      }}
+                    >
+                      <span>{c.name}</span>
+                      <span className="muted" style={{ fontSize: 11 }}>
+                        선택
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 8 }}>
+                {PRESET_CITIES.map((c) => (
+                  <button
+                    key={c.name}
+                    type="button"
+                    className={`pill-btn ${weatherLoc.name === c.name ? 'primary' : ''}`}
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => {
+                      setWeatherLoc(c);
+                      saveWeatherLocation(c);
+                      setWeatherOpen(false);
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                className="pill-btn"
+                style={{ width: '100%', justifyContent: 'center' }}
+                onClick={() => {
+                  if (!navigator.geolocation) return;
+                  navigator.geolocation.getCurrentPosition((pos) => {
+                    const loc: WeatherLocation = {
+                      name: '현재 위치',
+                      lat: Math.round(pos.coords.latitude * 1000) / 1000,
+                      lon: Math.round(pos.coords.longitude * 1000) / 1000,
+                    };
+                    setWeatherLoc(loc);
+                    saveWeatherLocation(loc);
+                    setWeatherOpen(false);
+                  });
+                }}
+              >
+                <LocateFixed size={13} /> 현재 GPS 위치 사용
+              </button>
+
+              {weather && (
+                <div className="muted" style={{ fontSize: 11, marginTop: 8, textAlign: 'right' }}>
+                  5분마다 자동 갱신 · 최근{' '}
+                  {new Date(weather.updatedAt).toLocaleTimeString([], {
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </div>
+              )}
+            </div>
+          )}
           </div>
+        </div>
+
+        <div className="hero-quick-links" aria-label="바로가기">
+          <a
+            href="https://www.wku.ac.kr"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="quick-link-btn school"
+          >
+            <GraduationCap size={16} />
+            <span>학교</span>
+          </a>
+          <a
+            href="https://www.instagram.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="quick-link-btn insta"
+          >
+            <Instagram size={16} />
+            <span>인스타</span>
+          </a>
+          <a
+            href="https://www.youtube.com"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="quick-link-btn youtube"
+          >
+            <Youtube size={16} />
+            <span>유튜브</span>
+          </a>
         </div>
       </section>
 
-      {/* 주간 날짜 이동 바 */}
+      {/* 주간 날짜 이동 바 + 날짜 선택 미니 캘린더 */}
       <div className="wkbar">
-        <button
-          className="icon-nav"
-          onClick={() => setSelectedDate(addDays(selectedDate, -7))}
-          aria-label="이전 주"
-        >
-          <ChevronLeft size={16} />
-        </button>
-        <span>
-          {formatMd(ws)} – {formatMd(addDays(ws, 6))}
-        </span>
-        <button
-          className="icon-nav"
-          onClick={() => setSelectedDate(addDays(selectedDate, 7))}
-          aria-label="다음 주"
-        >
-          <ChevronRight size={16} />
-        </button>
-        {selectedDate !== today && (
-          <button className="pill-btn" onClick={() => setSelectedDate(today)}>
-            오늘로
+        <div className="wkbar-left" ref={pickerRef} style={{ position: 'relative' }}>
+          <button
+            className="icon-nav"
+            onClick={() => scrollStrip(-1)}
+            aria-label="이전 날짜로 부드럽게 이동"
+          >
+            <ChevronLeft size={16} />
           </button>
-        )}
+          <button
+            type="button"
+            className="wk-range-btn"
+            onClick={() => {
+              setPickerYm(selectedDate.slice(0, 7));
+              setPickerOpen((v) => !v);
+            }}
+            title="클릭하여 캘린더에서 날짜 바로 선택"
+          >
+            <CalendarIcon size={14} />
+            <span>
+              {formatMd(ws)} – {formatMd(addDays(ws, 6))}
+            </span>
+          </button>
+          <button
+            className="icon-nav"
+            onClick={() => scrollStrip(1)}
+            aria-label="다음 날짜로 부드럽게 이동"
+          >
+            <ChevronRight size={16} />
+          </button>
+          {selectedDate !== today && (
+            <button className="pill-btn" onClick={() => setSelectedDate(today)}>
+              오늘로
+            </button>
+          )}
+
+          {pickerOpen && (
+            <div className="date-picker-popover">
+              <div className="card-head" style={{ marginBottom: 6, paddingBottom: 8 }}>
+                <button
+                  type="button"
+                  className="icon-nav"
+                  onClick={() => setPickerYm(shiftMonth(pickerYm, -1))}
+                  aria-label="이전 달"
+                >
+                  <ChevronLeft size={14} />
+                </button>
+                <strong style={{ fontSize: 13.5 }}>
+                  {pickerYm.slice(0, 4)}년 {Number(pickerYm.slice(5, 7))}월
+                </strong>
+                <button
+                  type="button"
+                  className="icon-nav"
+                  onClick={() => setPickerYm(shiftMonth(pickerYm, 1))}
+                  aria-label="다음 달"
+                >
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+
+              <div className="mini-cal-grid">
+                {SUN_WEEKDAYS.map((w, i) => (
+                  <div
+                    key={w}
+                    className={i === 0 ? 'red' : 'muted'}
+                    style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, paddingBottom: 4 }}
+                  >
+                    {w}
+                  </div>
+                ))}
+                {(() => {
+                  const firstDay = `${pickerYm}-01`;
+                  const gridStart = sundayWeekStart(firstDay);
+                  return Array.from({ length: 42 }, (_, idx) => {
+                    const d = addDays(gridStart, idx);
+                    const inMonth = d.slice(0, 7) === pickerYm;
+                    return (
+                      <button
+                        key={d}
+                        type="button"
+                        className={`mini-cal-day ${d === selectedDate ? 'selected' : ''} ${d === today ? 'today' : ''} ${!inMonth ? 'outside' : ''}`}
+                        onClick={() => {
+                          setSelectedDate(d);
+                          setPickerOpen(false);
+                        }}
+                      >
+                        {parseDate(d).getDate()}
+                      </button>
+                    );
+                  });
+                })()}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 8 }}>
+                <button
+                  type="button"
+                  className="pill-btn"
+                  style={{ fontSize: 12, padding: '4px 10px' }}
+                  onClick={() => {
+                    setSelectedDate(today);
+                    setPickerOpen(false);
+                  }}
+                >
+                  오늘 날짜로 이동
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+        <span className="muted" style={{ fontSize: 12, fontWeight: 500 }}>
+          좌우 스크롤로 다른 날짜 보기
+        </span>
       </div>
 
-      <div className="week-strip">
-        {Array.from({ length: 7 }, (_, i) => {
-          const d = addDays(ws, i);
-          const s = getDayStats(d);
+      <div className="week-strip" ref={weekStripRef}>
+        {stripDays.map((d) => {
+          const sunIdx = sundayWeekdayIndex(d);
+          const isSelected = d === selectedDate;
+          const isToday = d === today;
           return (
             <button
               key={d}
-              className={`wday-btn ${d === selectedDate ? 'selected' : ''} ${d === today ? 'today' : ''}`}
+              ref={isSelected ? selectedDayRef : undefined}
+              className={`wday-btn ${isSelected ? 'selected' : ''} ${isToday ? 'today' : ''}`}
               onClick={() => setSelectedDate(d)}
             >
-              <span className={i === 6 || HOLIDAYS[d] ? 'red' : ''}>{WEEKDAYS[i]}</span>
-              <i className="wday-ring" style={{ '--p': s.pct } as React.CSSProperties}>
-                <em>{parseDate(d).getDate()}</em>
-              </i>
+              <span className={sunIdx === 0 || HOLIDAYS[d] ? 'red' : ''}>
+                {SUN_WEEKDAYS[sunIdx]}
+              </span>
+              <span className="wday-num">{parseDate(d).getDate()}</span>
+              {isToday && <span className="wday-dot" aria-hidden="true" />}
             </button>
           );
         })}
@@ -250,7 +678,62 @@ export const TodayPage: React.FC = () => {
 
       {/* 3컬럼 본문 */}
       <div className="grid-3">
-        {/* 1열: 요일 일정 (캘린더 양방향 연동) */}
+        {/* 1열: 오늘의 대학 시간표 + 오늘 메모 */}
+        <div className="col-stack">
+          <section className="card">
+            <div className="card-head">
+              <h2>오늘의 대학 시간표</h2>
+              <button className="pill-btn" onClick={() => setActiveTab('timetable')}>
+                시간표 관리
+              </button>
+            </div>
+            {todayClasses.length === 0 ? (
+              <p className="empty-msg">{WEEKDAYS[wIdx]}요일에는 등록된 강의가 없습니다.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: 8 }}>
+                {todayClasses.map((c, idx) => (
+                  <div
+                    key={`${c.courseName}-${idx}`}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      borderRadius: 10,
+                      background: 'var(--surface-subtle)',
+                      borderLeft: `4px solid ${c.color}`,
+                    }}
+                  >
+                    <span className="cnt">
+                      {c.startTime}–{c.endTime}
+                    </span>
+                    <strong style={{ fontSize: 13.5 }}>{c.courseName}</strong>
+                    {c.room && (
+                      <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>
+                        {c.room}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <section className="card">
+            <div className="card-head">
+              <h2>{formatMd(selectedDate)} 메모</h2>
+            </div>
+            <textarea
+              className="textarea"
+              style={{ width: '100%', minHeight: 140, resize: 'vertical' }}
+              placeholder="오늘 떠오른 생각, 간단 기록"
+              value={yearData.notes[selectedDate] || ''}
+              onChange={(e) => setDailyNote(selectedDate, e.target.value)}
+            />
+          </section>
+        </div>
+
+        {/* 2열: 요일 일정 (캘린더 양방향 연동) */}
         <section className="card">
           <div className="card-head">
             <h2>{WEEKDAYS[wIdx]}요일 일정</h2>
@@ -349,7 +832,7 @@ export const TodayPage: React.FC = () => {
           </form>
         </section>
 
-        {/* 2열: 투두 리스트 + 오늘의 대학 시간표 */}
+        {/* 3열: 투두 리스트 + 오늘 진행률 + 다가오는 일정 */}
         <div className="col-stack">
           <section className="card">
             <div className="card-head">
@@ -416,46 +899,70 @@ export const TodayPage: React.FC = () => {
 
           <section className="card">
             <div className="card-head">
-              <h2>오늘의 대학 시간표</h2>
-              <button className="pill-btn" onClick={() => setActiveTab('timetable')}>
-                시간표 관리
-              </button>
+              <h2>오늘 진행률</h2>
+              <span className="cnt">
+                {stats.done}/{stats.total} 완료
+              </span>
             </div>
-            {todayClasses.length === 0 ? (
-              <p className="empty-msg">{WEEKDAYS[wIdx]}요일에는 등록된 강의가 없습니다.</p>
-            ) : (
-              <div style={{ display: 'grid', gap: 8 }}>
-                {todayClasses.map((c, idx) => (
-                  <div
-                    key={`${c.courseName}-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 10,
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      background: 'var(--surface-subtle)',
-                      borderLeft: `4px solid ${c.color}`,
-                    }}
-                  >
-                    <span className="cnt">
-                      {c.startTime}–{c.endTime}
-                    </span>
-                    <strong style={{ fontSize: 13.5 }}>{c.courseName}</strong>
-                    {c.room && (
-                      <span className="muted" style={{ marginLeft: 'auto', fontSize: 12 }}>
-                        {c.room}
-                      </span>
-                    )}
-                  </div>
-                ))}
+            <div className="progress-summary">
+              <div
+                className="donut"
+                style={{
+                  background: stats.total
+                    ? `conic-gradient(var(--primary) 0% ${todoPct}%, #0EA5E9 ${todoPct}% ${todoPct + schedPct}%, var(--line) ${todoPct + schedPct}% 100%)`
+                    : 'var(--line)',
+                }}
+              >
+                <div className="donut-inner">
+                  <strong>
+                    {stats.done}/{stats.total}
+                  </strong>
+                  완료
+                </div>
               </div>
-            )}
-          </section>
-        </div>
 
-        {/* 3열: 다가오는 일정 + 오늘 메모 */}
-        <div className="col-stack">
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div className="big-pct">{stats.pct}%</div>
+                <div style={{ display: 'grid', gap: 6, marginTop: 10, fontSize: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: 'var(--primary)',
+                          display: 'inline-block',
+                        }}
+                      />
+                      투두 리스트
+                    </span>
+                    <span className="cnt">
+                      {stats.todoDone}/{stats.todoTotal}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <i
+                        style={{
+                          width: 8,
+                          height: 8,
+                          borderRadius: '50%',
+                          background: '#0EA5E9',
+                          display: 'inline-block',
+                        }}
+                      />
+                      오늘 일정
+                    </span>
+                    <span className="cnt">
+                      {stats.schedDone}/{stats.schedTotal}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
           <section className="card">
             <div className="card-head">
               <h2>다가오는 일정</h2>
@@ -485,19 +992,6 @@ export const TodayPage: React.FC = () => {
                 ))}
               </div>
             )}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>{formatMd(selectedDate)} 메모</h2>
-            </div>
-            <textarea
-              className="textarea"
-              style={{ width: '100%', minHeight: 120, resize: 'vertical' }}
-              placeholder="오늘 떠오른 생각, 간단 기록"
-              value={yearData.notes[selectedDate] || ''}
-              onChange={(e) => setDailyNote(selectedDate, e.target.value)}
-            />
           </section>
         </div>
       </div>

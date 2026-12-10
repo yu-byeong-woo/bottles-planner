@@ -1,4 +1,5 @@
 export const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'] as const;
+export const SUN_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 export const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export const pad = (n: number): string => String(n).padStart(2, '0');
@@ -21,6 +22,11 @@ export const addDays = (s: string, n: number): string => {
 export const weekdayIndex = (s: string): number => (parseDate(s).getDay() + 6) % 7;
 
 export const weekStart = (s: string): string => addDays(s, -weekdayIndex(s));
+
+// 일=0 ... 토=6 (달력/주간 시작 일요일 기준)
+export const sundayWeekdayIndex = (s: string): number => parseDate(s).getDay();
+
+export const sundayWeekStart = (s: string): string => addDays(s, -sundayWeekdayIndex(s));
 
 export const formatMd = (s: string): string => {
   const d = parseDate(s);

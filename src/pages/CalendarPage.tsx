@@ -1,18 +1,18 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Trash2 } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
 import {
   HOLIDAYS,
-  WEEKDAYS,
+  SUN_WEEKDAYS,
   addDays,
   formatMd,
   formatMdw,
   pad,
   parseDate,
   shiftMonth,
+  sundayWeekStart,
+  sundayWeekdayIndex,
   todayYmd,
-  weekStart,
-  weekdayIndex,
 } from '../utils/date';
 
 export const CalendarPage: React.FC = () => {
@@ -30,12 +30,28 @@ export const CalendarPage: React.FC = () => {
   const [evTitle, setEvTitle] = useState('');
   const [evTime, setEvTime] = useState('');
 
+  // 애플 캘린더 스타일 빠른 일정 추가 모달
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalDate, setModalDate] = useState(selectedDate);
+  const [modalTitle, setModalTitle] = useState('');
+  const [modalAllDay, setModalAllDay] = useState(false);
+  const [modalTime, setModalTime] = useState('09:00');
+
+  const openQuickAdd = (date: string) => {
+    setSelectedDate(date);
+    setModalDate(date);
+    setModalTitle('');
+    setModalAllDay(false);
+    setModalTime('09:00');
+    setModalOpen(true);
+  };
+
   const today = todayYmd();
   const [y, m] = calMonth.split('-').map(Number);
   const firstDay = `${y}-${pad(m)}-01`;
-  const start = weekStart(firstDay);
+  const start = sundayWeekStart(firstDay);
   const daysInMonth = new Date(y, m, 0).getDate();
-  const weeks = Math.ceil((weekdayIndex(firstDay) + daysInMonth) / 7);
+  const weeks = Math.ceil((sundayWeekdayIndex(firstDay) + daysInMonth) / 7);
 
   const selectedEvents = (yearData.events[selectedDate] || [])
     .slice()
@@ -77,8 +93,8 @@ export const CalendarPage: React.FC = () => {
       <div className="grid-3" style={{ gridTemplateColumns: '2fr 1fr' }}>
         <section className="card">
           <div className="cal-grid">
-            {WEEKDAYS.map((w, i) => (
-              <div key={w} className={`cal-dow ${i === 6 ? 'red' : ''}`}>
+            {SUN_WEEKDAYS.map((w, i) => (
+              <div key={w} className={`cal-dow ${i === 0 ? 'red' : ''}`}>
                 {w}
               </div>
             ))}
@@ -87,14 +103,37 @@ export const CalendarPage: React.FC = () => {
               const evs = yearData.events[d] || [];
               const out = d.slice(0, 7) !== calMonth;
               return (
-                <button
+                <div
                   key={d}
+                  role="button"
+                  tabIndex={0}
                   className={`cal-cell ${out ? 'out' : ''} ${d === today ? 'today' : ''} ${d === selectedDate ? 'selected' : ''}`}
                   onClick={() => setSelectedDate(d)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedDate(d);
+                    }
+                  }}
                 >
-                  <span className={`cal-num ${weekdayIndex(d) === 6 || HOLIDAYS[d] ? 'red' : ''}`}>
-                    {parseDate(d).getDate()}
-                  </span>
+                  <div className="cal-cell-head">
+                    <span
+                      className={`cal-num ${sundayWeekdayIndex(d) === 0 || HOLIDAYS[d] ? 'red' : ''}`}
+                    >
+                      {parseDate(d).getDate()}
+                    </span>
+                    <button
+                      type="button"
+                      className="cal-add-btn"
+                      aria-label={`${formatMd(d)} 일정 추가`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        openQuickAdd(d);
+                      }}
+                    >
+                      <Plus size={13} />
+                    </button>
+                  </div>
                   {HOLIDAYS[d] && <span className="cal-hol">{HOLIDAYS[d]}</span>}
                   {evs.slice(0, 3).map((ev) => (
                     <span key={ev.id} className="cal-ev">
@@ -106,7 +145,7 @@ export const CalendarPage: React.FC = () => {
                       +{evs.length - 3}
                     </span>
                   )}
-                </button>
+                </div>
               );
             })}
           </div>
@@ -116,10 +155,10 @@ export const CalendarPage: React.FC = () => {
           <section className="card">
             <div className="card-head">
               <h2>
-                {formatMd(selectedDate)} ({WEEKDAYS[weekdayIndex(selectedDate)]})
+                {formatMd(selectedDate)} ({SUN_WEEKDAYS[sundayWeekdayIndex(selectedDate)]})
               </h2>
               <button className="pill-btn primary" onClick={() => setActiveTab('today')}>
-                오늘 탭에서 보기
+                메인 탭에서 보기
               </button>
             </div>
             {HOLIDAYS[selectedDate] && (
@@ -208,6 +247,113 @@ export const CalendarPage: React.FC = () => {
           </section>
         </div>
       </div>
+
+      {modalOpen && (
+        <div className="modal-backdrop" onClick={() => setModalOpen(false)}>
+          <div
+            className="modal-box"
+            style={{ width: 'min(420px, 100%)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="card-head">
+              <h2>새로운 이벤트</h2>
+              <button className="del-btn" onClick={() => setModalOpen(false)} aria-label="닫기">
+                <X size={18} />
+              </button>
+            </div>
+            <form
+              style={{ display: 'grid', gap: 12 }}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!modalTitle.trim()) return;
+                addEvent(modalDate, modalTitle.trim(), modalAllDay ? '' : modalTime, 'calendar');
+                setSelectedDate(modalDate);
+                setModalOpen(false);
+              }}
+            >
+              <input
+                className="input"
+                placeholder="제목"
+                value={modalTitle}
+                onChange={(e) => setModalTitle(e.target.value)}
+                maxLength={80}
+                autoFocus
+                required
+              />
+
+              <div
+                style={{
+                  display: 'grid',
+                  gap: 10,
+                  padding: 12,
+                  borderRadius: 12,
+                  background: 'var(--surface-subtle)',
+                  border: '1px solid var(--line)',
+                }}
+              >
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: 13.5,
+                  }}
+                >
+                  <span>날짜</span>
+                  <input
+                    type="date"
+                    className="input"
+                    value={modalDate}
+                    onChange={(e) => setModalDate(e.target.value)}
+                  />
+                </label>
+
+                <label
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: 13.5,
+                  }}
+                >
+                  <span>하루 종일</span>
+                  <input
+                    type="checkbox"
+                    checked={modalAllDay}
+                    onChange={(e) => setModalAllDay(e.target.checked)}
+                  />
+                </label>
+
+                {!modalAllDay && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: 13.5,
+                    }}
+                  >
+                    <span>시간</span>
+                    <input
+                      type="time"
+                      className="input"
+                      value={modalTime}
+                      onChange={(e) => setModalTime(e.target.value)}
+                    />
+                  </label>
+                )}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+                <button type="button" className="btn-line" onClick={() => setModalOpen(false)}>
+                  취소
+                </button>
+                <button className="btn-primary">추가</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </>
   );
 };

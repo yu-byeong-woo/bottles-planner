@@ -4,11 +4,13 @@ import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
 import { SettingsModal } from './components/SettingsModal';
 import { DevConsoleModal } from './components/DevConsoleModal';
+import { LegalModal } from './components/LegalModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TimetablePage } from './pages/TimetablePage';
 import { LectureNotesPage } from './pages/LectureNotesPage';
 import { MoneyPage } from './pages/MoneyPage';
+import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 
 const PlannerAppShell: React.FC = () => {
@@ -16,6 +18,7 @@ const PlannerAppShell: React.FC = () => {
     usePlanner();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
+  const [legalOpen, setLegalOpen] = useState(false);
 
   if (!ready) {
     return (
@@ -36,12 +39,13 @@ const PlannerAppShell: React.FC = () => {
         onOpenDevConsole={() => setDevOpen(true)}
       />
 
-      <main>
+      <main key={activeTab} className="page-transition">
         {activeTab === 'today' && <TodayPage />}
         {activeTab === 'calendar' && <CalendarPage />}
         {activeTab === 'timetable' && <TimetablePage />}
         {activeTab === 'notes' && <LectureNotesPage />}
         {activeTab === 'money' && <MoneyPage />}
+        {activeTab === 'notices' && <NoticesPage />}
         {activeTab === 'feedback' && <FeedbackPage />}
       </main>
 
@@ -54,11 +58,26 @@ const PlannerAppShell: React.FC = () => {
           lineHeight: 1.7,
         }}
       >
-        모든 기록은 이 브라우저 캐시 및 사용자 본인의 Google Drive(`appDataFolder`)에만 안전하게 저장됩니다.
+        <div>
+          개인정보 처리 안내 (서버에 개인정보를 수집·저장하지 않으며, 모든 데이터는 사용자 본인의 Google Drive에만 보관됩니다)
+        </div>
+        <div style={{ marginTop: 4 }}>
+          <button
+            type="button"
+            className="muted"
+            style={{ textDecoration: 'underline', fontSize: 12 }}
+            onClick={() => setLegalOpen(true)}
+          >
+            개인정보 처리방침 · 이용약관 및 면책 안내
+          </button>
+          <span style={{ margin: '0 8px', opacity: 0.5 }}>·</span>
+          <span style={{ fontSize: 12 }}>Weather data by Open-Meteo.com (CC-BY 4.0)</span>
+        </div>
       </footer>
 
       <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
       <DevConsoleModal open={devOpen} onClose={() => setDevOpen(false)} />
+      <LegalModal open={legalOpen} onClose={() => setLegalOpen(false)} />
 
       {conflictRemoteTime && (
         <div className="modal-backdrop">

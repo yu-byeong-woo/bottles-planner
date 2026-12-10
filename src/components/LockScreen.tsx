@@ -1,21 +1,53 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
+
+const MAX_ATTEMPTS = 5;
+const COOLDOWN_MS = 30_000;
 
 export const LockScreen: React.FC = () => {
   const { unlockWithPin, resetAllData } = usePlanner();
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [failedCount, setFailedCount] = useState(0);
+  const [lockUntil, setLockUntil] = useState(0);
+  const [remainSec, setRemainSec] = useState(0);
+
+  useEffect(() => {
+    if (!lockUntil) return;
+    const tick = () => {
+      const diff = Math.ceil((lockUntil - Date.now()) / 1000);
+      if (diff <= 0) {
+        setLockUntil(0);
+        setRemainSec(0);
+        setFailedCount(0);
+      } else {
+        setRemainSec(diff);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [lockUntil]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (remainSec > 0) return;
     setError('');
     setBusy(true);
     const ok = await unlockWithPin(pin);
     setBusy(false);
     if (!ok) {
-      setError('비밀번호가 올바르지 않습니다.');
+      const nextFails = failedCount + 1;
+      setFailedCount(nextFails);
+      setPin('');
+      if (nextFails >= MAX_ATTEMPTS) {
+        setLockUntil(Date.now() + COOLDOWN_MS);
+        setError(`비밀번호를 ${MAX_ATTEMPTS}회 연속 틀려 30초간 입력이 제한됩니다.`);
+      } else {
+        setError(`비밀번호가 올바르지 않습니다. (${nextFails}/${MAX_ATTEMPTS})`);
+      }
     }
   };
 
@@ -62,8 +94,8 @@ export const LockScreen: React.FC = () => {
               {error}
             </div>
           )}
-          <button className="btn-primary" disabled={busy}>
-            {busy ? '복호화 중…' : '잠금 해제'}
+          <button className="btn-primary" disabled={busy || remainSec > 0}>
+            {remainSec > 0 ? `${remainSec}초 후 다시 시도` : busy ? '복호화 중…' : '잠금 해제'}
           </button>
         </form>
         <button
