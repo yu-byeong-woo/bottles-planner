@@ -140,8 +140,8 @@ export async function deleteSession(request: Request, env: SecurityEnv): Promise
 }
 
 export async function isEmailDeveloper(email: string, env: SecurityEnv): Promise<boolean> {
-  const target = (env.DEV_EMAIL_HASH || '').trim().toLowerCase();
-  if (!target) return false;
+  const target = (env.DEV_EMAIL_HASH || '').trim().toLowerCase().split(/\s+/)[0];
+  if (!target || target.length !== 64) return false;
   const emailHash = await sha256Hex(email);
   return emailHash === target;
 }
