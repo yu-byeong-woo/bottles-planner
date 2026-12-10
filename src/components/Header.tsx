@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Bell,
-  BookOpen,
   Calendar,
   CheckCircle2,
   Cloud,
@@ -31,9 +30,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
   { key: 'today', label: '메인', icon: <CheckCircle2 size={15} /> },
   { key: 'calendar', label: '캘린더', icon: <Calendar size={15} /> },
   { key: 'timetable', label: '시간표', icon: <GraduationCap size={15} /> },
-  { key: 'notes', label: '강의노트', icon: <BookOpen size={15} /> },
   { key: 'money', label: '가계부', icon: <Wallet size={15} /> },
-  { key: 'feedback', label: '피드백', icon: <MessageSquarePlus size={15} /> },
 ];
 
 export const Header: React.FC<HeaderProps> = ({

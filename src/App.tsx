@@ -9,7 +9,6 @@ import { LegalModal } from './components/LegalModal';
 import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TimetablePage } from './pages/TimetablePage';
-import { LectureNotesPage } from './pages/LectureNotesPage';
 import { MoneyPage } from './pages/MoneyPage';
 import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
@@ -65,7 +64,6 @@ const PlannerAppShell: React.FC = () => {
         {activeTab === 'today' && <TodayPage />}
         {activeTab === 'calendar' && <CalendarPage />}
         {activeTab === 'timetable' && <TimetablePage />}
-        {activeTab === 'notes' && <LectureNotesPage />}
         {activeTab === 'money' && <MoneyPage />}
         {activeTab === 'notices' && <NoticesPage />}
         {activeTab === 'feedback' && <FeedbackPage />}

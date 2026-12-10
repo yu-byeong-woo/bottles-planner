@@ -1,6 +1,15 @@
-import React from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Database, RefreshCw, Terminal, X } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
+
+interface AdminStats {
+  totalUsers: number;
+  todaySignups: number;
+  activeSessions: number;
+  totalDocuments: number;
+  totalBytes: number;
+  totalFeedbacks: number;
+}
 
 interface DevConsoleModalProps {
   open: boolean;
@@ -12,7 +21,6 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
     authUser,
     config,
     yearData,
-    notesIndex,
     driveFiles,
     syncLogs,
     feedbacks,
@@ -20,10 +28,33 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
     updateFeedbackStatus,
   } = usePlanner();
 
+  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [statsLoading, setStatsLoading] = useState(false);
+
+  const loadStats = useCallback(async () => {
+    setStatsLoading(true);
+    try {
+      const res = await fetch('/api/admin/stats', { credentials: 'same-origin' });
+      if (res.ok) {
+        setStats((await res.json()) as AdminStats);
+      }
+    } finally {
+      setStatsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (open && authUser?.isDeveloper) {
+      loadStats();
+    }
+  }, [open, authUser?.isDeveloper, loadStats]);
+
   if (!open || !authUser?.isDeveloper) return null;
 
   const totalEvents = Object.values(yearData.events).reduce((acc, a) => acc + a.length, 0);
   const totalTodos = Object.values(yearData.todos).reduce((acc, a) => acc + a.length, 0);
+  const formatBytes = (b: number) =>
+    b < 1024 ? `${b} B` : b < 1024 * 1024 ? `${(b / 1024).toFixed(1)} KB` : `${(b / (1024 * 1024)).toFixed(2)} MB`;
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -35,11 +66,16 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
         <div className="card-head">
           <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Terminal size={18} />
-            개발자 DB · 관리 콘솔
+            개발자 전용 관리 콘솔
           </h2>
-          <button className="del-btn" onClick={onClose} aria-label="닫기">
-            <X size={18} />
-          </button>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+            <button className="pill-btn" onClick={loadStats} disabled={statsLoading}>
+              <RefreshCw size={13} /> {statsLoading ? '조회 중…' : '통계 새로고침'}
+            </button>
+            <button className="del-btn" onClick={onClose} aria-label="닫기">
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
         <div
@@ -51,24 +87,28 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
           }}
         >
           <div className="card" style={{ padding: 12 }}>
-            <small className="muted">인증 모드</small>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{authUser.mode}</div>
-          </div>
-          <div className="card" style={{ padding: 12 }}>
-            <small className="muted">통합 일정 / 투두</small>
+            <small className="muted">가입자 (오늘 신규)</small>
             <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {totalEvents}건 / {totalTodos}건
+              {stats ? `${stats.totalUsers}명 (+${stats.todaySignups})` : '-'}
             </div>
           </div>
           <div className="card" style={{ padding: 12 }}>
-            <small className="muted">강의노트 / 시간표 과목</small>
+            <small className="muted">활성 로그인 세션</small>
             <div style={{ fontWeight: 700, fontSize: 15 }}>
-              {notesIndex.items.length}개 / {config.timetables[0]?.courses.length || 0}과목
+              {stats ? `${stats.activeSessions}개` : '-'}
             </div>
           </div>
           <div className="card" style={{ padding: 12 }}>
-            <small className="muted">접수된 피드백</small>
-            <div style={{ fontWeight: 700, fontSize: 15 }}>{feedbacks.length}건</div>
+            <small className="muted">D1 저장 문서 / 용량</small>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>
+              {stats ? `${stats.totalDocuments}개 (${formatBytes(stats.totalBytes)})` : '-'}
+            </div>
+          </div>
+          <div className="card" style={{ padding: 12 }}>
+            <small className="muted">내 일정 · 투두 · 과목</small>
+            <div style={{ fontWeight: 700, fontSize: 15 }}>
+              {totalEvents} / {totalTodos} / {config.timetables[0]?.courses.length || 0}
+            </div>
           </div>
         </div>
 

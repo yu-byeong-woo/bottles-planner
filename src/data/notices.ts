@@ -6,12 +6,25 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v031',
+    version: 'v0.3.1',
+    category: '업데이트',
+    title: '다크모드 가독성 · SUIT 폰트 적용 및 상단 탭 간소화',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      '상단 메뉴를 핵심 기능(메인 · 캘린더 · 시간표 · 가계부)으로 간소화하고, 중복되던 피드백 탭을 정리했습니다.',
+      '무료 상업용 플래너 폰트(SUIT Variable)를 적용하고 다크모드 배경·텍스트·경계선 명암비를 눈이 편하도록 개선했습니다.',
+      '메인 상단 인사말에서 이름을 제외해 더 깔끔한 시간대별 인사만 표시합니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v030',
     version: 'v0.3.0',
     category: '업데이트',
     title: '이메일 회원가입 · 로그인 및 Cloudflare D1 클라우드 동기화 전환',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       'Google OAuth 검수 없이 누구나 바로 가입·로그인할 수 있는 이메일 + 비밀번호 인증을 추가했습니다.',
       'HttpOnly 보안 쿠키 세션과 Cloudflare D1 기반 자동 동기화로 새로고침이나 기기 변경 시에도 데이터가 안전하게 유지됩니다.',

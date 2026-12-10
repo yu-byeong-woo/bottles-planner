@@ -307,12 +307,7 @@ export const TodayPage: React.FC = () => {
       {/* 상단 히어로 + 시간대별 태양·달 위상 위젯 */}
       <section className="card hero-card">
         <div>
-          <h1>
-            {greet}
-            {config.profile.displayName && selectedDate === today
-              ? `, ${config.profile.displayName}님`
-              : ''}
-          </h1>
+          <h1>{greet}</h1>
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>
             {formatMd(selectedDate)} {WEEKDAYS[wIdx]}요일
             {HOLIDAYS[selectedDate] ? ` · ${HOLIDAYS[selectedDate]}` : ''}
