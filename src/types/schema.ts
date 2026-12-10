@@ -4,6 +4,7 @@ export type TabKey =
   | 'timetable'
   | 'notes'
   | 'money'
+  | 'admin'
   | 'notices'
   | 'feedback';
 

@@ -10,6 +10,7 @@ import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TimetablePage } from './pages/TimetablePage';
 import { MoneyPage } from './pages/MoneyPage';
+import { AdminPage } from './pages/AdminPage';
 import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 
@@ -65,6 +66,7 @@ const PlannerAppShell: React.FC = () => {
         {activeTab === 'calendar' && <CalendarPage />}
         {activeTab === 'timetable' && <TimetablePage />}
         {activeTab === 'money' && <MoneyPage />}
+        {activeTab === 'admin' && authUser?.isDeveloper && <AdminPage />}
         {activeTab === 'notices' && <NoticesPage />}
         {activeTab === 'feedback' && <FeedbackPage />}
       </main>
@@ -79,7 +81,7 @@ const PlannerAppShell: React.FC = () => {
         }}
       >
         <div>
-          개인정보 처리 안내 (서버에 개인정보를 수집·저장하지 않으며, 모든 데이터는 사용자 본인의 Google Drive에만 보관됩니다)
+          개인정보 처리 안내 (비밀번호는 PBKDF2로 암호화되며, 보안 세션 쿠키를 통해 본인 데이터만 안전하게 동기화됩니다)
         </div>
         <div style={{ marginTop: 4 }}>
           <button

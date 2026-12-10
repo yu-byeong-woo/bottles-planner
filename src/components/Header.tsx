@@ -83,6 +83,10 @@ export const Header: React.FC<HeaderProps> = ({
     setActiveTab('notices');
   };
 
+  const visibleTabs = authUser?.isDeveloper
+    ? [...TABS, { key: 'admin' as TabKey, label: '개발자', icon: <Shield size={15} /> }]
+    : TABS;
+
   return (
     <header className="topbar">
       <button className="brand-btn" onClick={() => setActiveTab('today')}>
@@ -91,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
       </button>
 
       <nav className="tabs-nav" aria-label="플래너 메뉴">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button
             key={t.key}
             className={`tab-btn ${activeTab === t.key ? 'active' : ''}`}

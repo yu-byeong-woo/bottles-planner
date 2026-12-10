@@ -6,12 +6,24 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v032',
+    version: 'v0.3.2',
+    category: '업데이트',
+    title: '개발자 전용 운영 대시보드 탭 추가 및 UI 디자인 다듬기',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      '개발자 계정 로그인 시 가계부 옆에 전용 운영 탭(가입자 수·활성 세션·D1 DB 사용량·최근 가입 현황·피드백)이 표시됩니다.',
+      '활성 탭 경계선 및 하단 안내 문구를 현재 클라우드 동기화 구조에 맞게 다듬었습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v031',
     version: 'v0.3.1',
     category: '업데이트',
     title: '다크모드 가독성 · SUIT 폰트 적용 및 상단 탭 간소화',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       '상단 메뉴를 핵심 기능(메인 · 캘린더 · 시간표 · 가계부)으로 간소화하고, 중복되던 피드백 탭을 정리했습니다.',
       '무료 상업용 플래너 폰트(SUIT Variable)를 적용하고 다크모드 배경·텍스트·경계선 명암비를 눈이 편하도록 개선했습니다.',
