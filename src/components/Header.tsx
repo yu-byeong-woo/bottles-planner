@@ -3,8 +3,6 @@ import {
   Bell,
   Calendar,
   CheckCircle2,
-  Cloud,
-  CloudOff,
   GraduationCap,
   LogIn,
   LogOut,
@@ -43,7 +41,6 @@ export const Header: React.FC<HeaderProps> = ({
     setActiveTab,
     authUser,
     config,
-    syncStatus,
     loginGoogle,
     logout,
     syncWithDrive,
@@ -108,28 +105,6 @@ export const Header: React.FC<HeaderProps> = ({
       </nav>
 
       <div className="topbar-right">
-        <span className="sync-badge" title="동기화 상태">
-          {authUser?.mode === 'cloud' || authUser?.mode === 'google' ? (
-            <>
-              <Cloud size={14} />
-              {syncStatus === 'saving'
-                ? '동기화 중…'
-                : syncStatus === 'synced'
-                  ? authUser.mode === 'cloud'
-                    ? '클라우드 동기화됨'
-                    : 'Drive 동기화됨'
-                  : syncStatus === 'error'
-                    ? '동기화 오류'
-                    : '연결됨'}
-            </>
-          ) : (
-            <>
-              <CloudOff size={14} />
-              로컬 저장
-            </>
-          )}
-        </span>
-
         {/* 상단 공지 아이콘 버튼 (새 공지 시 빨간 점) */}
         <button
           className={`icon-nav ${activeTab === 'notices' ? 'active' : ''}`}
