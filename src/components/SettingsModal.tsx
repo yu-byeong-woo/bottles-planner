@@ -97,20 +97,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
 
         <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '18px 0' }} />
 
-        {/* Google Drive 동기화 & 개발자 테스트 로그인 */}
+        {/* 클라우드 동기화 & 개발자 테스트 로그인 */}
         <div style={{ display: 'grid', gap: 8 }}>
-          <strong style={{ fontSize: 14 }}>Google Drive 동기화 (BYOS)</strong>
+          <strong style={{ fontSize: 14 }}>클라우드 동기화 (Cloudflare D1)</strong>
           <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>
-            데이터는 개발자 서버가 아닌 사용자 본인의 Google Drive 앱 전용 숨김 폴더(`appDataFolder`)에 저장됩니다.
+            로그인한 계정의 일정·시간표·노트·가계부는 Cloudflare D1에 안전하게 자동 동기화됩니다.
           </p>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button className="btn-primary" onClick={loginGoogle}>
-              {authUser?.mode === 'google' ? 'Google 계정 다시 연결' : 'Google 계정 로그인'}
-            </button>
-            {authUser?.mode === 'google' && (
+            {(authUser?.mode === 'cloud' || authUser?.mode === 'google') ? (
               <button className="btn-line" onClick={() => syncWithDrive()}>
                 <RefreshCw size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
                 지금 동기화
+              </button>
+            ) : (
+              <button className="btn-primary" onClick={loginGoogle}>
+                Google 계정 연결 (선택)
               </button>
             )}
           </div>

@@ -6,12 +6,25 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v030',
+    version: 'v0.3.0',
+    category: '업데이트',
+    title: '이메일 회원가입 · 로그인 및 Cloudflare D1 클라우드 동기화 전환',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      'Google OAuth 검수 없이 누구나 바로 가입·로그인할 수 있는 이메일 + 비밀번호 인증을 추가했습니다.',
+      'HttpOnly 보안 쿠키 세션과 Cloudflare D1 기반 자동 동기화로 새로고침이나 기기 변경 시에도 데이터가 안전하게 유지됩니다.',
+      '피드백 역시 Cloudflare D1에 영구 저장되도록 개선했습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-10-v022',
     version: 'v0.2.2',
     category: '업데이트',
     title: '전용 로그인(시작) 페이지 추가',
     createdAt: '2026-12-10',
-    pinned: true,
+    pinned: false,
     items: [
       '서비스 링크 접속 시 Google 계정 연동 및 로컬 체험을 선택할 수 있는 전용 로그인 화면을 추가했습니다.',
       '로그인 화면에서도 개인정보 처리 안내 및 이용약관(면책)을 바로 확인할 수 있습니다.',

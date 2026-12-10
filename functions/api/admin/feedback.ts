@@ -1,3 +1,4 @@
+import { getSessionUser } from '../../_lib/auth';
 import {
   SecurityEnv,
   checkRateLimit,
@@ -24,17 +25,28 @@ export const onRequestGet = async (context: {
     return Response.json({ error: 'Too many requests' }, { status: 429 });
   }
 
-  const auth = await verifyDeveloperToken(request, env);
-  if (!auth.ok) {
-    await notifySecurityAlert(
-      env,
-      request,
-      '비인가 관리자 콘솔 접근 시도',
-      auth.reason || '인증 실패'
-    );
+  const sessionUser = await getSessionUser(request, env);
+  let authorized = Boolean(sessionUser?.isDeveloper);
+  let failReason = sessionUser ? '개발자 권한 없음' : '세션 없음';
+
+  if (!authorized && request.headers.get('Authorization')) {
+    const tokenAuth = await verifyDeveloperToken(request, env);
+    authorized = tokenAuth.ok;
+    failReason = tokenAuth.reason || failReason;
+  }
+
+  if (!authorized) {
+    await notifySecurityAlert(env, request, '비인가 관리자 콘솔 접근 시도', failReason);
     return Response.json({ error: 'Unauthorized' }, { status: 403 });
   }
 
-  // 추후 Cloudflare D1 바인딩 연결 시 D1에서 전체 피드백 목록 반환
-  return Response.json([], { status: 200 });
+  if (!env.DB) {
+    return Response.json([], { status: 200 });
+  }
+
+  const res = await env.DB.prepare(
+    'SELECT id, category, message, status, author_label AS authorLabel, created_at AS createdAt FROM feedbacks ORDER BY created_at DESC LIMIT 200'
+  ).all();
+
+  return Response.json(res.results || [], { status: 200 });
 };

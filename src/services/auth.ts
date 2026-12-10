@@ -111,6 +111,57 @@ export function signInWithGoogle(): Promise<AuthUser> {
   });
 }
 
+export async function fetchCurrentUser(): Promise<AuthUser | null> {
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (!res.ok) return null;
+    const data = (await res.json()) as { user?: AuthUser | null };
+    return data.user || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function registerWithEmail(
+  email: string,
+  password: string,
+  name: string
+): Promise<AuthUser> {
+  const res = await fetch('/api/auth/register', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password, name }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { user?: AuthUser; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || `회원가입 실패 (${res.status})`);
+  }
+  return data.user;
+}
+
+export async function loginWithEmail(email: string, password: string): Promise<AuthUser> {
+  const res = await fetch('/api/auth/login', {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email, password }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { user?: AuthUser; error?: string };
+  if (!res.ok || !data.user) {
+    throw new Error(data.error || `로그인 실패 (${res.status})`);
+  }
+  return data.user;
+}
+
+export async function logoutSession(): Promise<void> {
+  try {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+  } catch {
+    // ignore network error on logout
+  }
+}
+
 export function signOutGoogle(): Promise<void> {
   return new Promise((resolve) => {
     const token = memoryAccessToken;

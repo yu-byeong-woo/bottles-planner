@@ -24,6 +24,7 @@ import { TabKey } from '../types/schema';
 interface HeaderProps {
   onOpenSettings: () => void;
   onOpenDevConsole: () => void;
+  onOpenLogin?: () => void;
 }
 
 const TABS: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
@@ -35,7 +36,11 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
   { key: 'feedback', label: '피드백', icon: <MessageSquarePlus size={15} /> },
 ];
 
-export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenDevConsole }) => {
+export const Header: React.FC<HeaderProps> = ({
+  onOpenSettings,
+  onOpenDevConsole,
+  onOpenLogin,
+}) => {
   const {
     activeTab,
     setActiveTab,
@@ -107,13 +112,15 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenDevConsole
 
       <div className="topbar-right">
         <span className="sync-badge" title="동기화 상태">
-          {authUser?.mode === 'google' ? (
+          {authUser?.mode === 'cloud' || authUser?.mode === 'google' ? (
             <>
               <Cloud size={14} />
               {syncStatus === 'saving'
                 ? '동기화 중…'
                 : syncStatus === 'synced'
-                  ? 'Drive 동기화됨'
+                  ? authUser.mode === 'cloud'
+                    ? '클라우드 동기화됨'
+                    : 'Drive 동기화됨'
                   : syncStatus === 'error'
                     ? '동기화 오류'
                     : '연결됨'}
@@ -174,7 +181,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenDevConsole
         {/* 오른쪽 상단 프로필 */}
         <div className="profile-wrap" ref={menuRef}>
           {!authUser ? (
-            <button className="pill-btn primary" onClick={loginGoogle}>
+            <button className="pill-btn primary" onClick={() => (onOpenLogin ? onOpenLogin() : loginGoogle())}>
               <LogIn size={14} />
               <span>로그인</span>
             </button>
@@ -209,7 +216,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenDevConsole
                 </small>
               </div>
 
-              {authUser.mode === 'google' && (
+              {(authUser.mode === 'cloud' || authUser.mode === 'google') && (
                 <button
                   className="dropdown-item"
                   onClick={() => {
@@ -218,7 +225,7 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, onOpenDevConsole
                   }}
                 >
                   <RefreshCw size={14} />
-                  <span>지금 Drive 동기화</span>
+                  <span>지금 동기화</span>
                 </button>
               )}
 

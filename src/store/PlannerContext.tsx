@@ -24,7 +24,16 @@ import {
   sha256Hex,
   verifyPassword,
 } from '../services/crypto';
-import { getAccessToken, signInWithGoogle, signOutGoogle } from '../services/auth';
+import {
+  fetchCurrentUser,
+  getAccessToken,
+  loginWithEmail,
+  logoutSession,
+  registerWithEmail,
+  signInWithGoogle,
+  signOutGoogle,
+} from '../services/auth';
+import { listCloudFiles, readCloudJson, upsertCloudJson } from '../services/cloudSync';
 import {
   ConflictError,
   DriveFileMeta,
@@ -65,6 +74,8 @@ interface PlannerContextValue {
   showToast: (msg: string) => void;
 
   // Auth & Lock
+  loginEmail: (email: string, password: string) => Promise<void>;
+  registerEmail: (email: string, password: string, name: string) => Promise<void>;
   loginGoogle: () => Promise<void>;
   loginDeveloperDemo: (emailInput: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -177,11 +188,15 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setReady(true);
         return;
       }
-      const [c, y, ni] = await Promise.all([
+      const [c, y, ni, sessionUser] = await Promise.all([
         loadLocalItem<ConfigData>(storageKeys.config),
         loadLocalItem<YearData>(`${storageKeys.yearPrefix}${currentYear}`),
         loadLocalItem<NotesIndex>(storageKeys.notesIndex),
+        fetchCurrentUser(),
       ]);
+      if (sessionUser) {
+        setAuthUser(sessionUser);
+      }
       if (c) setConfig(c);
       if (y) setYearData(y);
       if (ni && ni.items.length > 0) {
@@ -226,13 +241,28 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const syncWithDrive = useCallback(
     async (forceOverwrite = false) => {
-      if (!authUser || authUser.mode !== 'google') {
-        showToast('Google 로그인 후 동기화할 수 있어요.');
+      if (!authUser || (authUser.mode !== 'cloud' && authUser.mode !== 'google')) {
+        showToast('로그인 후 동기화할 수 있어요.');
         return;
       }
+      const isCloud = authUser.mode === 'cloud';
+      const listRemote = isCloud ? listCloudFiles : listAppDataFiles;
+      const readRemote = <T,>(meta: DriveFileMeta) =>
+        isCloud ? readCloudJson<T>(meta.name) : readDriveJson<T>(meta.id);
+      const upsertRemote = (
+        fileName: string,
+        payload: unknown,
+        knownId?: string,
+        lastKnownModifiedTime?: string,
+        force = false
+      ) =>
+        isCloud
+          ? upsertCloudJson(fileName, payload, lastKnownModifiedTime, force)
+          : upsertDriveJson(fileName, payload, knownId, lastKnownModifiedTime, force);
+
       setSyncStatus('saving');
       try {
-        const files = await listAppDataFiles();
+        const files = await listRemote();
         setDriveFiles(files);
         const map: Record<string, DriveFileMeta> = {};
         files.forEach((f) => {
@@ -242,14 +272,14 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const cfgFile = map['config.json'];
         let nextCfg = config;
         if (cfgFile && !forceOverwrite) {
-          const remoteCfg = await readDriveJson<ConfigData>(cfgFile.id);
+          const remoteCfg = await readRemote<ConfigData>(cfgFile);
           if (remoteCfg.updatedAt > config.updatedAt) {
             nextCfg = remoteCfg;
             setConfig(remoteCfg);
-            addLog('info', 'Drive에서 최신 config.json을 불러왔습니다.');
+            addLog('info', '클라우드에서 최신 config.json을 불러왔습니다.');
           }
         }
-        const savedCfg = await upsertDriveJson(
+        const savedCfg = await upsertRemote(
           'config.json',
           nextCfg,
           cfgFile?.id,
@@ -265,14 +295,14 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         const yFile = map[yearFileName];
         let nextYear = yearData;
         if (yFile && !forceOverwrite) {
-          const remoteYear = await readDriveJson<YearData>(yFile.id);
+          const remoteYear = await readRemote<YearData>(yFile);
           if (remoteYear.updatedAt > yearData.updatedAt) {
             nextYear = remoteYear;
             setYearData(remoteYear);
-            addLog('info', `Drive에서 최신 ${yearFileName}을 불러왔습니다.`);
+            addLog('info', `클라우드에서 최신 ${yearFileName}을 불러왔습니다.`);
           }
         }
-        const savedYear = await upsertDriveJson(
+        const savedYear = await upsertRemote(
           yearFileName,
           nextYear,
           yFile?.id,
@@ -284,7 +314,7 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           modifiedTime: savedYear.modifiedTime,
         };
 
-        const savedIdx = await upsertDriveJson(
+        const savedIdx = await upsertRemote(
           'notes-index.json',
           notesIndex,
           map['notes-index.json']?.id
@@ -296,14 +326,14 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         if (activeNote) {
           const noteName = `note-${activeNote.id}.json`;
-          await upsertDriveJson(noteName, activeNote, map[noteName]?.id);
+          await upsertRemote(noteName, activeNote, map[noteName]?.id);
         }
 
-        const refreshed = await listAppDataFiles();
+        const refreshed = await listRemote();
         setDriveFiles(refreshed);
         setConflictRemoteTime(null);
         setSyncStatus('synced');
-        addLog('info', 'Google Drive 동기화 완료');
+        addLog('info', isCloud ? 'Cloudflare D1 동기화 완료' : 'Google Drive 동기화 완료');
       } catch (err) {
         if (err instanceof ConflictError) {
           setSyncStatus('conflict');
@@ -324,16 +354,19 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     async (choice: 'remote' | 'local') => {
       if (choice === 'local') {
         await syncWithDrive(true);
-        showToast('내 변경사항으로 Drive를 업데이트했습니다.');
+        showToast('내 변경사항으로 클라우드를 업데이트했습니다.');
         return;
       }
       // remote 선택 시 원격 최신 데이터를 강제 로드
+      const isCloud = authUser?.mode === 'cloud';
       try {
-        const files = await listAppDataFiles();
+        const files = isCloud ? await listCloudFiles() : await listAppDataFiles();
         const cfgFile = files.find((f) => f.name === 'config.json');
         const yFile = files.find((f) => f.name === `year-${yearData.year}.json`);
         if (cfgFile) {
-          const remoteCfg = await readDriveJson<ConfigData>(cfgFile.id);
+          const remoteCfg = isCloud
+            ? await readCloudJson<ConfigData>(cfgFile.name)
+            : await readDriveJson<ConfigData>(cfgFile.id);
           setConfig(remoteCfg);
           driveMetaRef.current['config.json'] = {
             id: cfgFile.id,
@@ -341,7 +374,9 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           };
         }
         if (yFile) {
-          const remoteYear = await readDriveJson<YearData>(yFile.id);
+          const remoteYear = isCloud
+            ? await readCloudJson<YearData>(yFile.name)
+            : await readDriveJson<YearData>(yFile.id);
           setYearData(remoteYear);
           driveMetaRef.current[`year-${yearData.year}.json`] = {
             id: yFile.id,
@@ -350,17 +385,24 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
         setConflictRemoteTime(null);
         setSyncStatus('synced');
-        showToast('Drive의 최신 데이터를 불러왔습니다.');
+        showToast('클라우드의 최신 데이터를 불러왔습니다.');
       } catch (err) {
         showToast(err instanceof Error ? err.message : '원격 데이터 불러오기 실패');
       }
     },
-    [syncWithDrive, yearData.year, showToast]
+    [authUser, syncWithDrive, yearData.year, showToast]
   );
 
-  // Google 로그인 상태일 때 변경 후 2.5초 디바운싱 자동 동기화
+  // 로그인 상태일 때 변경 후 2.5초 디바운싱 자동 동기화
   useEffect(() => {
-    if (!ready || isLocked || authUser?.mode !== 'google' || syncStatus === 'conflict') return;
+    if (
+      !ready ||
+      isLocked ||
+      (authUser?.mode !== 'cloud' && authUser?.mode !== 'google') ||
+      syncStatus === 'conflict'
+    ) {
+      return;
+    }
     window.clearTimeout(driveSyncTimer.current);
     driveSyncTimer.current = window.setTimeout(() => {
       syncWithDrive(false);
@@ -368,9 +410,8 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => window.clearTimeout(driveSyncTimer.current);
   }, [ready, isLocked, authUser, config, yearData, notesIndex, activeNote, syncStatus, syncWithDrive]);
 
-  const loginGoogle = useCallback(async () => {
-    try {
-      const user = await signInWithGoogle();
+  const applyAuthenticatedUser = useCallback(
+    (user: AuthUser, label: string) => {
       setAuthUser(user);
       setConfig((prev) => ({
         ...prev,
@@ -381,16 +422,40 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
           userIdHash: user.idHash,
         },
       }));
-      addLog('info', `Google 로그인 성공 (${user.isDeveloper ? '개발자 모드' : '일반 사용자'})`);
+      addLog('info', `${label} (${user.isDeveloper ? '개발자 모드' : '일반 사용자'})`);
       showToast(
         user.isDeveloper ? '개발자 계정으로 로그인했습니다.' : `${user.name}님 환영합니다.`
       );
+    },
+    [addLog, showToast]
+  );
+
+  const loginEmail = useCallback(
+    async (email: string, password: string) => {
+      const user = await loginWithEmail(email, password);
+      applyAuthenticatedUser(user, '이메일 로그인 성공');
+    },
+    [applyAuthenticatedUser]
+  );
+
+  const registerEmail = useCallback(
+    async (email: string, password: string, name: string) => {
+      const user = await registerWithEmail(email, password, name);
+      applyAuthenticatedUser(user, '회원가입 및 로그인 성공');
+    },
+    [applyAuthenticatedUser]
+  );
+
+  const loginGoogle = useCallback(async () => {
+    try {
+      const user = await signInWithGoogle();
+      applyAuthenticatedUser(user, 'Google 로그인 성공');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '로그인에 실패했습니다.';
       addLog('error', msg);
       showToast(msg);
     }
-  }, [addLog, showToast]);
+  }, [applyAuthenticatedUser, addLog, showToast]);
 
   const loginDeveloperDemo = useCallback(
     async (emailInput: string) => {
@@ -411,7 +476,7 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const logout = useCallback(async () => {
-    await signOutGoogle();
+    await Promise.all([logoutSession(), signOutGoogle()]);
     setAuthUser(null);
     setSyncStatus('idle');
     showToast('로그아웃되었습니다.');
@@ -981,6 +1046,8 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         feedbacks,
         toastMsg,
         showToast,
+        loginEmail,
+        registerEmail,
         loginGoogle,
         loginDeveloperDemo,
         logout,

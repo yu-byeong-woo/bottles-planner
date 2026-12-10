@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Cloud, Laptop, ShieldCheck, Sparkles } from 'lucide-react';
+import { Cloud, Laptop, Lock, Mail, ShieldCheck, User } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
 
 interface LoginPageProps {
@@ -8,13 +8,26 @@ interface LoginPageProps {
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({ onContinueLocal, onOpenLegal }) => {
-  const { loginGoogle } = usePlanner();
+  const { loginEmail, registerEmail } = usePlanner();
+  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const handleGoogleLogin = async () => {
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
     setBusy(true);
     try {
-      await loginGoogle();
+      if (mode === 'login') {
+        await loginEmail(email, password);
+      } else {
+        await registerEmail(email, password, name);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '요청을 처리하지 못했습니다.');
     } finally {
       setBusy(false);
     }
@@ -30,36 +43,164 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onContinueLocal, onOpenLeg
           <div>
             <strong style={{ fontSize: 18, letterSpacing: '-0.4px' }}>Planner</strong>
             <div className="muted" style={{ fontSize: 12 }}>
-              BYOS Personal Workspace
+              Cloudflare D1 Personal Workspace
             </div>
           </div>
         </div>
 
         <h1 className="login-title">
-          내 Google Drive에만 저장되는
+          PC와 모바일 어디서나
           <br />
-          안전한 개인 플래너
+          안전하게 동기화되는 개인 플래너
         </h1>
         <p className="muted login-sub">
-          별도 서버나 공용 DB 없이, PC와 모바일에서 일정·시간표·마크다운 강의노트·가계부를 실시간으로 동기화하세요.
+          계정으로 로그인하면 일정·시간표·마크다운 강의노트·가계부가 Cloudflare D1에 안전하게 자동 동기화됩니다.
         </p>
 
-        <div className="login-actions">
+        <div style={{ display: 'flex', gap: 6, marginBottom: 14 }}>
           <button
             type="button"
-            className="btn-primary login-google-btn"
-            onClick={handleGoogleLogin}
+            className={mode === 'login' ? 'pill-btn primary' : 'pill-btn'}
+            style={{ flex: 1, justifyContent: 'center' }}
+            onClick={() => {
+              setMode('login');
+              setErrorMsg(null);
+            }}
+          >
+            로그인
+          </button>
+          <button
+            type="button"
+            className={mode === 'register' ? 'pill-btn primary' : 'pill-btn'}
+            style={{ flex: 1, justifyContent: 'center' }}
+            onClick={() => {
+              setMode('register');
+              setErrorMsg(null);
+            }}
+          >
+            회원가입
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 10 }}>
+          {mode === 'register' && (
+            <label style={{ display: 'grid', gap: 4 }}>
+              <span className="muted" style={{ fontSize: 12 }}>
+                이름 (닉네임)
+              </span>
+              <div style={{ position: 'relative' }}>
+                <User
+                  size={15}
+                  style={{
+                    position: 'absolute',
+                    left: 11,
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    opacity: 0.55,
+                  }}
+                />
+                <input
+                  className="input"
+                  type="text"
+                  placeholder="홍길동"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  style={{ paddingLeft: 34, width: '100%' }}
+                  maxLength={30}
+                />
+              </div>
+            </label>
+          )}
+
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span className="muted" style={{ fontSize: 12 }}>
+              이메일
+            </span>
+            <div style={{ position: 'relative' }}>
+              <Mail
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: 11,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  opacity: 0.55,
+                }}
+              />
+              <input
+                className="input"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="name@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                style={{ paddingLeft: 34, width: '100%' }}
+              />
+            </div>
+          </label>
+
+          <label style={{ display: 'grid', gap: 4 }}>
+            <span className="muted" style={{ fontSize: 12 }}>
+              비밀번호 {mode === 'register' && '(8자 이상)'}
+            </span>
+            <div style={{ position: 'relative' }}>
+              <Lock
+                size={15}
+                style={{
+                  position: 'absolute',
+                  left: 11,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  opacity: 0.55,
+                }}
+              />
+              <input
+                className="input"
+                type="password"
+                required
+                minLength={8}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                style={{ paddingLeft: 34, width: '100%' }}
+              />
+            </div>
+          </label>
+
+          {errorMsg && (
+            <div
+              role="alert"
+              style={{
+                fontSize: 12.5,
+                color: 'var(--danger)',
+                background: 'rgba(239, 68, 68, 0.08)',
+                borderRadius: 8,
+                padding: '8px 10px',
+              }}
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <button
+            type="submit"
+            className="btn-primary"
+            style={{ width: '100%', justifyContent: 'center', marginTop: 2 }}
             disabled={busy}
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#FFFFFF"
-                d="M21.35 11.1h-9.17v2.73h6.51c-.33 3.81-3.5 5.44-6.5 5.44C8.36 19.27 5 16.25 5 12c0-4.1 3.2-7.27 7.2-7.27 3.09 0 4.9 1.97 4.9 1.97L19 4.72S16.56 2 12.1 2C6.42 2 2.03 6.8 2.03 12c0 5.05 4.13 10 10.22 10 5.35 0 9.25-3.67 9.25-9.09 0-1.15-.15-1.81-.15-1.81Z"
-              />
-            </svg>
-            <span>{busy ? 'Google 연결 중…' : 'Google 계정으로 시작하기'}</span>
+            {busy
+              ? mode === 'login'
+                ? '로그인 중…'
+                : '계정 생성 중…'
+              : mode === 'login'
+                ? '이메일로 로그인'
+                : '회원가입하고 시작하기'}
           </button>
+        </form>
 
+        <div className="login-actions" style={{ marginTop: 10 }}>
           <button type="button" className="btn-line login-local-btn" onClick={onContinueLocal}>
             로그인 없이 로컬에서 먼저 써보기
           </button>
@@ -69,15 +210,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onContinueLocal, onOpenLeg
           <div className="login-feature-item">
             <ShieldCheck size={16} className="login-feat-icon" />
             <div>
-              <strong>Zero-DB 보안</strong>
-              <span className="muted">개발자 서버에 개인정보를 저장하지 않음</span>
+              <strong>HttpOnly 세션 보안</strong>
+              <span className="muted">브라우저 JS에서 접근 불가한 보안 쿠키 인증</span>
             </div>
           </div>
           <div className="login-feature-item">
             <Cloud size={16} className="login-feat-icon" />
             <div>
-              <strong>내 Drive 자동 동기화</strong>
-              <span className="muted">본인 Google Drive 숨김 폴더에만 보관</span>
+              <strong>Cloudflare D1 자동 동기화</strong>
+              <span className="muted">새로고침해도 로그인 유지 · 변경 즉시 백업</span>
             </div>
           </div>
           <div className="login-feature-item">
@@ -90,10 +231,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onContinueLocal, onOpenLeg
         </div>
 
         <div className="login-footer">
-          <div className="muted" style={{ fontSize: 12, lineHeight: 1.55 }}>
-            <Sparkles size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            개인정보 처리 안내 (서버에 개인정보를 수집·저장하지 않으며, 모든 데이터는 사용자 본인의 Google Drive에만 보관됩니다)
-          </div>
           <button
             type="button"
             className="muted"

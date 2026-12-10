@@ -34,7 +34,9 @@ const PlannerAppShell: React.FC = () => {
     return <LockScreen />;
   }
 
-  if (authUser?.mode !== 'google' && !localContinue) {
+  const isSyncedUser = authUser?.mode === 'cloud' || authUser?.mode === 'google';
+
+  if (!isSyncedUser && !localContinue) {
     return (
       <>
         <LoginPage
@@ -56,6 +58,7 @@ const PlannerAppShell: React.FC = () => {
       <Header
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenDevConsole={() => setDevOpen(true)}
+        onOpenLogin={() => setLocalContinue(false)}
       />
 
       <main key={activeTab} className="page-transition">
@@ -103,12 +106,12 @@ const PlannerAppShell: React.FC = () => {
           <div className="modal-box">
             <h2 style={{ marginTop: 0 }}>다른 기기에서 먼저 수정된 기록이 있습니다</h2>
             <p className="muted" style={{ fontSize: 13.5 }}>
-              Google Drive에 더 최신 변경사항(
+              클라우드에 더 최신 변경사항(
               {new Date(conflictRemoteTime).toLocaleString()})이 감지되었습니다. 어떤 기록을 유지할까요?
             </p>
             <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
               <button className="btn-primary" onClick={() => resolveConflict('remote')}>
-                Drive 최신 데이터 불러오기
+                클라우드 최신 데이터 불러오기
               </button>
               <button className="btn-danger" onClick={() => resolveConflict('local')}>
                 내 현재 변경사항으로 덮어쓰기

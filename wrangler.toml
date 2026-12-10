@@ -1,0 +1,11 @@
+name = "bottles-planner"
+compatibility_date = "2025-01-01"
+pages_build_output_dir = "dist"
+
+# Cloudflare Pages 대시보드(설정 -> 바인딩) 또는 아래 database_id를 실제 D1 ID로 설정하세요.
+# 생성 명령: npx wrangler d1 create bottles-planner-db
+# 마이그레이션: npx wrangler d1 migrations apply bottles-planner-db --remote
+[[d1_databases]]
+binding = "DB"
+database_name = "bottles-planner-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"

@@ -1,4 +1,16 @@
+export interface D1PreparedStatement {
+  bind(...values: unknown[]): D1PreparedStatement;
+  first<T = Record<string, unknown>>(colName?: string): Promise<T | null>;
+  run<T = unknown>(): Promise<{ success: boolean; results?: T[] }>;
+  all<T = Record<string, unknown>>(): Promise<{ success: boolean; results: T[] }>;
+}
+
+export interface D1Database {
+  prepare(query: string): D1PreparedStatement;
+}
+
 export interface SecurityEnv {
+  DB?: D1Database;
   DEV_EMAIL_HASH?: string;
   DISCORD_WEBHOOK_URL?: string;
   SECURITY_WEBHOOK_URL?: string;

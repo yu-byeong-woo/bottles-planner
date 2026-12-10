@@ -162,7 +162,7 @@ export interface AuthUser {
   email: string;
   picture?: string;
   isDeveloper: boolean;
-  mode: 'google' | 'dev-local';
+  mode: 'cloud' | 'google' | 'dev-local';
 }
 
 export interface SyncLogEntry {

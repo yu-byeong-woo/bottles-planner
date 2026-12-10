@@ -1,3 +1,4 @@
+import { getSessionUser } from '../_lib/auth';
 import {
   SecurityEnv,
   checkRateLimit,
@@ -63,6 +64,8 @@ export const onRequestPost = async (context: {
     return Response.json({ error: 'Empty message' }, { status: 400 });
   }
 
+  const sessionUser = await getSessionUser(request, env);
+
   const item = {
     id: crypto.randomUUID().slice(0, 12),
     category,
@@ -71,6 +74,26 @@ export const onRequestPost = async (context: {
     createdAt: Date.now(),
     authorLabel,
   };
+
+  if (env.DB) {
+    try {
+      await env.DB.prepare(
+        'INSERT INTO feedbacks (id, user_id, category, message, status, author_label, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+      )
+        .bind(
+          item.id,
+          sessionUser?.id || null,
+          item.category,
+          item.message,
+          item.status,
+          item.authorLabel,
+          item.createdAt
+        )
+        .run();
+    } catch {
+      // D1 미초기화 시에도 Discord 알림은 정상 진행
+    }
+  }
 
   // 개발자 전용 Discord 채널로 피드백 알림 전송
   if (env.DISCORD_WEBHOOK_URL) {

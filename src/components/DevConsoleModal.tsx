@@ -72,13 +72,13 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
           </div>
         </div>
 
-        {/* Google Drive 파일 현황 */}
+        {/* 클라우드 동기화 파일 현황 */}
         <div style={{ marginBottom: 16 }}>
           <div className="card-head">
             <strong style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Database size={15} /> Google Drive `appDataFolder` 파일 목록
+              <Database size={15} /> 클라우드 동기화 문서 목록
             </strong>
-            {authUser.mode === 'google' && (
+            {(authUser.mode === 'cloud' || authUser.mode === 'google') && (
               <button className="pill-btn" onClick={() => syncWithDrive()}>
                 <RefreshCw size={13} /> 새로고침
               </button>
@@ -86,7 +86,7 @@ export const DevConsoleModal: React.FC<DevConsoleModalProps> = ({ open, onClose 
           </div>
           {driveFiles.length === 0 ? (
             <p className="empty-msg">
-              아직 조회된 Drive 파일이 없습니다. (Google 로그인 후 동기화를 실행하세요)
+              아직 조회된 동기화 문서가 없습니다. (로그인 후 동기화를 실행하세요)
             </p>
           ) : (
             <div style={{ display: 'grid', gap: 6 }}>
