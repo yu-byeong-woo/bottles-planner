@@ -1,9 +1,36 @@
-const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 
 const SAFE_KEY_RE = /^[a-zA-Z0-9._-]{1,80}\.json$/;
 const GITHUB_REPO = 'yu-byeong-woo/bottles-planner';
+
+function isWkuHost(rawUrl) {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return host === 'wku.ac.kr' || host.endsWith('.wku.ac.kr');
+  } catch {
+    return false;
+  }
+}
+
+function getCredsPath() {
+  return path.join(app.getPath('userData'), 'credentials.enc.json');
+}
+
+function readCredsMap() {
+  try {
+    const p = getCredsPath();
+    if (!fs.existsSync(p)) return {};
+    return JSON.parse(fs.readFileSync(p, 'utf8')) || {};
+  } catch {
+    return {};
+  }
+}
+
+function writeCredsMap(map) {
+  fs.writeFileSync(getCredsPath(), JSON.stringify(map, null, 2), 'utf8');
+}
 
 function getSettingsPath() {
   return path.join(app.getPath('userData'), 'planner-settings.json');
@@ -77,6 +104,21 @@ app.on('web-contents-created', (_event, contents) => {
     const cleanUa = contents.getUserAgent().replace(/\s*Electron\/[^\s]+/g, '');
     contents.setUserAgent(cleanUa);
     contents.setWindowOpenHandler(({ url }) => {
+      if (isWkuHost(url) || isWkuHost(contents.getURL())) {
+        return {
+          action: 'allow',
+          overrideBrowserWindowOptions: {
+            width: 1080,
+            height: 780,
+            webPreferences: {
+              partition: 'persist:planner-web',
+              contextIsolation: true,
+              nodeIntegration: false,
+              sandbox: true,
+            },
+          },
+        };
+      }
       if (url.startsWith('https://') || url.startsWith('http://')) {
         contents.loadURL(url);
       }
@@ -155,6 +197,60 @@ app.whenReady().then(() => {
     child.webContents.setUserAgent(cleanUa);
     child.loadURL(url);
     return true;
+  });
+
+  ipcMain.handle('planner:listSavedLogins', () => {
+    const map = readCredsMap();
+    return Object.entries(map).map(([siteKey, entry]) => ({
+      siteKey,
+      username: entry.username || '',
+    }));
+  });
+
+  ipcMain.handle('planner:saveLogin', (_event, siteKey, username, password) => {
+    const cleanKey = String(siteKey || '').trim().slice(0, 60);
+    const cleanUser = String(username || '').trim();
+    const cleanPass = String(password || '');
+    if (!cleanKey || !cleanUser || !cleanPass) {
+      throw new Error('사이트, 아이디, 비밀번호를 모두 입력해 주세요.');
+    }
+    const secretJson = JSON.stringify({ username: cleanUser, password: cleanPass });
+    const encrypted = safeStorage.isEncryptionAvailable()
+      ? safeStorage.encryptString(secretJson).toString('base64')
+      : Buffer.from(secretJson, 'utf8').toString('base64');
+
+    const map = readCredsMap();
+    map[cleanKey] = {
+      username: cleanUser,
+      cipher: encrypted,
+      secure: safeStorage.isEncryptionAvailable(),
+      updatedAt: Date.now(),
+    };
+    writeCredsMap(map);
+    return { ok: true };
+  });
+
+  ipcMain.handle('planner:deleteLogin', (_event, siteKey) => {
+    const map = readCredsMap();
+    delete map[String(siteKey || '')];
+    writeCredsMap(map);
+    return { ok: true };
+  });
+
+  ipcMain.handle('planner:getLoginWithAuth', async (_event, siteKey) => {
+    const map = readCredsMap();
+    const entry = map[String(siteKey || '')];
+    if (!entry || !entry.cipher) {
+      throw new Error('저장된 계정 정보가 없습니다. 사이트 탭에서 먼저 계정을 저장하세요.');
+    }
+    if (process.platform === 'darwin' && systemPreferences.canPromptTouchID()) {
+      await systemPreferences.promptTouchID('저장된 계정 정보로 자동완성합니다.');
+    }
+    const rawBuf = Buffer.from(entry.cipher, 'base64');
+    const jsonStr = entry.secure
+      ? safeStorage.decryptString(rawBuf)
+      : rawBuf.toString('utf8');
+    return JSON.parse(jsonStr);
   });
 
   ipcMain.handle('planner:checkUpdate', async () => {

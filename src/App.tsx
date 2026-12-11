@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ExternalLink, Fingerprint, RotateCw, X } from 'lucide-react';
 import { PlannerProvider, usePlanner } from './store/PlannerContext';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
@@ -11,6 +11,7 @@ import { TodayPage } from './pages/TodayPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { TimetablePage } from './pages/TimetablePage';
 import { MoneyPage } from './pages/MoneyPage';
+import { SitesPage } from './pages/SitesPage';
 import { AdminPage } from './pages/AdminPage';
 import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
@@ -26,10 +27,44 @@ const PlannerAppShell: React.FC = () => {
     closeBrowserTab,
     selectBrowserTab,
     toastMsg,
+    showToast,
     conflictRemoteTime,
     resolveConflict,
   } = usePlanner();
   const webviewRefs = useRef<Record<string, any>>({});
+
+  const handleTouchIdAutofill = async (siteTitle: string) => {
+    const activeRef = activeBrowserTabId ? webviewRefs.current[activeBrowserTabId] : null;
+    if (!activeRef || !window.electronAPI?.getLoginWithAuth) return;
+    try {
+      const creds = await window.electronAPI.getLoginWithAuth(siteTitle);
+      const uJson = JSON.stringify(creds.username);
+      const pJson = JSON.stringify(creds.password);
+      const filled = await activeRef.executeJavaScript(`(() => {
+        const setVal = (el, val) => {
+          const proto = window.HTMLInputElement.prototype;
+          const desc = Object.getOwnPropertyDescriptor(proto, 'value');
+          if (desc && desc.set) desc.set.call(el, val);
+          else el.value = val;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+        };
+        const passEl = Array.from(document.querySelectorAll('input[type="password"]')).find((el) => el.offsetParent !== null);
+        const userEl = Array.from(document.querySelectorAll('input[type="text"], input[type="email"], input:not([type])'))
+          .find((el) => el.offsetParent !== null && !el.disabled && !el.readOnly);
+        if (userEl) setVal(userEl, ${uJson});
+        if (passEl) setVal(passEl, ${pJson});
+        return Boolean(userEl || passEl);
+      })()`);
+      if (filled) {
+        showToast('Touch ID 인증 완료 — 로그인 정보를 입력했습니다.');
+      } else {
+        showToast('현재 화면에서 로그인 입력칸을 찾지 못했습니다.');
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Touch ID 인증이 취소되었거나 실패했습니다.');
+    }
+  };
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
@@ -205,6 +240,18 @@ const PlannerAppShell: React.FC = () => {
                   {currentWebTab ? `${currentWebTab.title} · ${currentWebTab.url}` : ''}
                 </span>
                 <div style={{ display: 'flex', gap: 6 }}>
+                  {currentWebTab && window.electronAPI?.isDesktop && (
+                    <button
+                      type="button"
+                      className="pill-btn primary"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => handleTouchIdAutofill(currentWebTab.title)}
+                      title="Touch ID 인증 후 저장된 아이디/비밀번호 자동 입력"
+                    >
+                      <Fingerprint size={13} />
+                      <span>Touch ID 자동입력</span>
+                    </button>
+                  )}
                   {currentWebTab && (
                     <button
                       type="button"
@@ -270,6 +317,7 @@ const PlannerAppShell: React.FC = () => {
         {activeTab === 'calendar' && <CalendarPage />}
         {activeTab === 'timetable' && <TimetablePage />}
         {activeTab === 'money' && <MoneyPage />}
+        {activeTab === 'sites' && <SitesPage />}
         {activeTab === 'admin' && authUser?.isDeveloper && <AdminPage />}
         {activeTab === 'notices' && <NoticesPage />}
         {activeTab === 'feedback' && <FeedbackPage />}

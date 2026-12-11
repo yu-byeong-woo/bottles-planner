@@ -9,6 +9,10 @@ export interface ElectronAPI {
   writeJson: (key: string, payload: unknown) => Promise<{ ok: boolean; path: string }>;
   openExternal: (url: string) => Promise<boolean>;
   openInAppBrowser: (url: string, title?: string) => Promise<boolean>;
+  listSavedLogins: () => Promise<Array<{ siteKey: string; username: string }>>;
+  saveLogin: (siteKey: string, username: string, password: string) => Promise<{ ok: boolean }>;
+  deleteLogin: (siteKey: string) => Promise<{ ok: boolean }>;
+  getLoginWithAuth: (siteKey: string) => Promise<{ username: string; password: string }>;
   checkUpdate: () => Promise<{
     hasUpdate: boolean;
     currentVersion: string;

@@ -1069,18 +1069,25 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('모든 기록을 초기 상태로 되돌렸습니다.');
   };
 
-  const openBrowserTab = useCallback((url: string, title: string) => {
-    setBrowserTabs((prev) => {
-      const existing = prev.find((t) => t.title === title);
-      if (existing) {
-        setActiveBrowserTabId(existing.id);
-        return prev;
-      }
-      const next = { id: uid(), title, url };
-      setActiveBrowserTabId(next.id);
-      return [...prev, next];
-    });
-  }, []);
+  const openBrowserTab = useCallback(
+    (url: string, title: string) => {
+      setBrowserTabs((prev) => {
+        const existing = prev.find((t) => t.title === title);
+        if (existing) {
+          setActiveBrowserTabId(existing.id);
+          return prev;
+        }
+        if (prev.length >= 5) {
+          showToast('웹 탭은 최대 5개까지 띄울 수 있습니다. 기존 탭을 닫고 다시 열어주세요.');
+          return prev;
+        }
+        const next = { id: uid(), title, url };
+        setActiveBrowserTabId(next.id);
+        return [...prev, next];
+      });
+    },
+    [showToast]
+  );
 
   const closeBrowserTab = useCallback((id: string) => {
     setBrowserTabs((prev) => prev.filter((t) => t.id !== id));

@@ -31,6 +31,7 @@ const TABS: Array<{ key: TabKey; label: string; icon: React.ReactNode }> = [
   { key: 'calendar', label: '캘린더', icon: <Calendar size={15} /> },
   { key: 'timetable', label: '시간표', icon: <GraduationCap size={15} /> },
   { key: 'money', label: '가계부', icon: <Wallet size={15} /> },
+  { key: 'sites', label: '사이트', icon: <Globe size={15} /> },
 ];
 
 export const Header: React.FC<HeaderProps> = ({
@@ -89,9 +90,13 @@ export const Header: React.FC<HeaderProps> = ({
     setActiveTab('notices');
   };
 
-  const visibleTabs = authUser?.isDeveloper
-    ? [...TABS, { key: 'admin' as TabKey, label: '개발자', icon: <Shield size={15} /> }]
+  const inSiteMode = activeTab === 'sites' || activeBrowserTabId !== null;
+  const baseTabs = inSiteMode
+    ? TABS.filter((t) => t.key === 'today' || t.key === 'sites')
     : TABS;
+  const visibleTabs = authUser?.isDeveloper
+    ? [...baseTabs, { key: 'admin' as TabKey, label: '개발자', icon: <Shield size={15} /> }]
+    : baseTabs;
 
   return (
     <header className="topbar">

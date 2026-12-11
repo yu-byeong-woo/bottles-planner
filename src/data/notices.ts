@@ -6,12 +6,25 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v039',
+    version: 'v0.3.9',
+    category: '업데이트',
+    title: '전용 "사이트" 탭 · 최대 5개 웹 탭 · 와플i 팝업 허용 · Touch ID 자동로그인 추가',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      '가계부 옆에 "사이트" 탭을 추가했습니다. 사이트 모드에서는 캘린더·시간표·가계부가 가려지고 "메인"과 "사이트", 그리고 열린 웹 탭(최대 5개)만 깔끔하게 표시됩니다.',
+      '원광대/와플i(wku.ac.kr) 도메인에 한해 팝업 창을 허용하도록 개선했습니다.',
+      'Mac Keychain 암호화 저장 + Touch ID 지문 인증 후 웹 탭 로그인 폼을 자동으로 채워주는 "Touch ID 자동입력" 기능을 추가했습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v038',
     version: 'v0.3.8',
     category: '업데이트',
     title: '크롬 스타일 상단 웹 탭(학교·와플i·구글·인스타·유튜브) 지원',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       'Mac 데스크톱 앱에서 바로가기 클릭 시 별도 팝업 창 대신 상단 메뉴 옆에 크롬처럼 탭이 열립니다.',
       '플래너 탭과 웹 탭을 오가도 로그인 세션과 페이지 상태가 그대로 유지되며, 탭의 X 버튼으로 언제든 닫을 수 있습니다.',
