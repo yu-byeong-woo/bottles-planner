@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Plus, Trash2, X } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
 import {
   HOLIDAYS,
@@ -27,6 +27,8 @@ export const CalendarPage: React.FC = () => {
   } = usePlanner();
 
   const [calMonth, setCalMonth] = useState(() => selectedDate.slice(0, 7));
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerYm, setPickerYm] = useState(() => selectedDate.slice(0, 7));
   const [evTitle, setEvTitle] = useState('');
   const [evTime, setEvTime] = useState('');
 
@@ -61,7 +63,7 @@ export const CalendarPage: React.FC = () => {
 
   return (
     <>
-      <div className="wkbar" style={{ marginBottom: 14 }}>
+      <div className="wkbar" style={{ marginBottom: 14, position: 'relative' }}>
         <button
           className="icon-nav"
           onClick={() => setCalMonth(shiftMonth(calMonth, -1))}
@@ -69,9 +71,22 @@ export const CalendarPage: React.FC = () => {
         >
           <ChevronLeft size={16} />
         </button>
-        <h1 style={{ margin: '0 6px', fontSize: 24, fontWeight: 800 }}>
-          {y}년 {m}월
-        </h1>
+        <button
+          type="button"
+          className="pill-btn"
+          style={{ fontSize: 18, fontWeight: 800, padding: '6px 14px' }}
+          onClick={() => {
+            setPickerYm(calMonth);
+            setPickerOpen((v) => !v);
+          }}
+          aria-expanded={pickerOpen}
+          title="원하는 연·월·일 선택"
+        >
+          <span>
+            {y}년 {m}월
+          </span>
+          <ChevronDown size={16} style={{ opacity: 0.7 }} />
+        </button>
         <button
           className="icon-nav"
           onClick={() => setCalMonth(shiftMonth(calMonth, 1))}
@@ -84,10 +99,126 @@ export const CalendarPage: React.FC = () => {
           onClick={() => {
             setCalMonth(today.slice(0, 7));
             setSelectedDate(today);
+            setPickerOpen(false);
           }}
         >
           이번 달
         </button>
+
+        {pickerOpen && (
+          <div className="date-picker-popover" style={{ width: 292 }}>
+            <div className="card-head" style={{ marginBottom: 8, paddingBottom: 8 }}>
+              <button
+                type="button"
+                className="icon-nav"
+                onClick={() => setPickerYm(shiftMonth(pickerYm, -12))}
+                aria-label="이전 해"
+              >
+                <ChevronLeft size={14} />
+              </button>
+              <strong style={{ fontSize: 14 }}>{pickerYm.slice(0, 4)}년</strong>
+              <button
+                type="button"
+                className="icon-nav"
+                onClick={() => setPickerYm(shiftMonth(pickerYm, 12))}
+                aria-label="다음 해"
+              >
+                <ChevronRight size={14} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: 4,
+                marginBottom: 10,
+              }}
+            >
+              {Array.from({ length: 12 }, (_, idx) => {
+                const monthNum = idx + 1;
+                const ym = `${pickerYm.slice(0, 4)}-${pad(monthNum)}`;
+                const isActive = ym === pickerYm;
+                return (
+                  <button
+                    key={ym}
+                    type="button"
+                    className={isActive ? 'pill-btn primary' : 'pill-btn'}
+                    style={{
+                      padding: '4px 0',
+                      fontSize: 12,
+                      justifyContent: 'center',
+                      boxShadow: 'none',
+                    }}
+                    onClick={() => {
+                      setPickerYm(ym);
+                      setCalMonth(ym);
+                    }}
+                  >
+                    {monthNum}월
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="mini-cal-grid">
+              {SUN_WEEKDAYS.map((w, i) => (
+                <div
+                  key={w}
+                  className={i === 0 ? 'red' : 'muted'}
+                  style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, paddingBottom: 4 }}
+                >
+                  {w}
+                </div>
+              ))}
+              {(() => {
+                const firstPickerDay = `${pickerYm}-01`;
+                const gridStart = sundayWeekStart(firstPickerDay);
+                return Array.from({ length: 42 }, (_, idx) => {
+                  const d = addDays(gridStart, idx);
+                  const inMonth = d.slice(0, 7) === pickerYm;
+                  return (
+                    <button
+                      key={d}
+                      type="button"
+                      className={`mini-cal-day ${d === selectedDate ? 'selected' : ''} ${d === today ? 'today' : ''} ${!inMonth ? 'outside' : ''}`}
+                      onClick={() => {
+                        setCalMonth(d.slice(0, 7));
+                        setSelectedDate(d);
+                        setPickerOpen(false);
+                      }}
+                    >
+                      {parseDate(d).getDate()}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 6, marginTop: 8 }}>
+              <button
+                type="button"
+                className="pill-btn"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => {
+                  setCalMonth(today.slice(0, 7));
+                  setSelectedDate(today);
+                  setPickerOpen(false);
+                }}
+              >
+                오늘로
+              </button>
+              <button
+                type="button"
+                className="pill-btn"
+                style={{ fontSize: 12, padding: '4px 10px' }}
+                onClick={() => setPickerOpen(false)}
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       <div className="grid-3" style={{ gridTemplateColumns: '2fr 1fr' }}>

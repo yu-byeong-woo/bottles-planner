@@ -6,12 +6,23 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v035',
+    version: 'v0.3.5',
+    category: '업데이트',
+    title: '캘린더 연·월·일 빠른 선택 팝오버 추가',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      '캘린더 상단의 "YYYY년 M월" 제목을 클릭하면 아래에 연도·월·미니 달력이 열려 원하는 날짜로 한 번에 이동할 수 있습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v034',
     version: 'v0.3.4',
     category: '업데이트',
     title: '데스크톱 앱 1클릭 업데이트 다운로드 · 자동 실행 지원',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       '업데이트 팝업에서 "지금 업데이트"를 누르면 깃허브 웹페이지를 거치지 않고 앱 안에서 바로 .dmg를 내려받아 자동으로 설치 창을 엽니다.',
     ],
