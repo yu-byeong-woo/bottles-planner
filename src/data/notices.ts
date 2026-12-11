@@ -6,12 +6,24 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v038',
+    version: 'v0.3.8',
+    category: '업데이트',
+    title: '크롬 스타일 상단 웹 탭(학교·와플i·구글·인스타·유튜브) 지원',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      'Mac 데스크톱 앱에서 바로가기 클릭 시 별도 팝업 창 대신 상단 메뉴 옆에 크롬처럼 탭이 열립니다.',
+      '플래너 탭과 웹 탭을 오가도 로그인 세션과 페이지 상태가 그대로 유지되며, 탭의 X 버튼으로 언제든 닫을 수 있습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v037',
     version: 'v0.3.7',
     category: '업데이트',
     title: '앱 내부 브라우저 창(자동로그인 유지) · 와플i 명칭 및 날짜 제목 간소화',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       'Mac 데스크톱 앱에서 바로가기(학교·와플i·구글·인스타·유튜브) 클릭 시 앱 전용 브라우저 창으로 열리며, 로그인 세션이 로컬에 자동 유지됩니다.',
       '바로가기 버튼 명칭을 "와플i"로 수정하고, 메인에서 다른 날짜 선택 시 "12월 10일" 형태로 깔끔하게 표시되도록 변경했습니다.',

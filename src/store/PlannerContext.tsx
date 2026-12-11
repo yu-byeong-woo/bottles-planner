@@ -54,11 +54,22 @@ import {
 } from '../services/localCache';
 import { isLegacyBackup, migrateLegacyBackup } from '../services/migration';
 
+export interface BrowserTabItem {
+  id: string;
+  title: string;
+  url: string;
+}
+
 interface PlannerContextValue {
   ready: boolean;
   isLocked: boolean;
   activeTab: TabKey;
   setActiveTab: (tab: TabKey) => void;
+  browserTabs: BrowserTabItem[];
+  activeBrowserTabId: string | null;
+  openBrowserTab: (url: string, title: string) => void;
+  closeBrowserTab: (id: string) => void;
+  selectBrowserTab: (id: string | null) => void;
   selectedDate: string;
   setSelectedDate: (d: string) => void;
   config: ConfigData;
@@ -151,6 +162,8 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [pinSecret, setPinSecret] = useState<string | undefined>(undefined);
 
   const [activeTab, setActiveTab] = useState<TabKey>('today');
+  const [browserTabs, setBrowserTabs] = useState<BrowserTabItem[]>([]);
+  const [activeBrowserTabId, setActiveBrowserTabId] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState<string>(todayYmd());
 
   const [config, setConfig] = useState<ConfigData>(() => seedConfig());
@@ -1056,6 +1069,28 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     showToast('모든 기록을 초기 상태로 되돌렸습니다.');
   };
 
+  const openBrowserTab = useCallback((url: string, title: string) => {
+    setBrowserTabs((prev) => {
+      const existing = prev.find((t) => t.title === title);
+      if (existing) {
+        setActiveBrowserTabId(existing.id);
+        return prev;
+      }
+      const next = { id: uid(), title, url };
+      setActiveBrowserTabId(next.id);
+      return [...prev, next];
+    });
+  }, []);
+
+  const closeBrowserTab = useCallback((id: string) => {
+    setBrowserTabs((prev) => prev.filter((t) => t.id !== id));
+    setActiveBrowserTabId((curr) => (curr === id ? null : curr));
+  }, []);
+
+  const selectBrowserTab = useCallback((id: string | null) => {
+    setActiveBrowserTabId(id);
+  }, []);
+
   return (
     <PlannerContext.Provider
       value={{
@@ -1063,6 +1098,11 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         isLocked,
         activeTab,
         setActiveTab,
+        browserTabs,
+        activeBrowserTabId,
+        openBrowserTab,
+        closeBrowserTab,
+        selectBrowserTab,
         selectedDate,
         setSelectedDate,
         config,

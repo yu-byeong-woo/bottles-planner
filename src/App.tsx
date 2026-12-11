@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, ExternalLink, RotateCw, X } from 'lucide-react';
 import { PlannerProvider, usePlanner } from './store/PlannerContext';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
@@ -15,8 +16,20 @@ import { NoticesPage } from './pages/NoticesPage';
 import { FeedbackPage } from './pages/FeedbackPage';
 
 const PlannerAppShell: React.FC = () => {
-  const { ready, isLocked, authUser, activeTab, toastMsg, conflictRemoteTime, resolveConflict } =
-    usePlanner();
+  const {
+    ready,
+    isLocked,
+    authUser,
+    activeTab,
+    browserTabs,
+    activeBrowserTabId,
+    closeBrowserTab,
+    selectBrowserTab,
+    toastMsg,
+    conflictRemoteTime,
+    resolveConflict,
+  } = usePlanner();
+  const webviewRefs = useRef<Record<string, any>>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
@@ -152,7 +165,107 @@ const PlannerAppShell: React.FC = () => {
         </div>
       )}
 
-      <main key={activeTab} className="page-transition">
+      {browserTabs.length > 0 && (
+        <div
+          className="webview-shell card"
+          style={{ display: activeBrowserTabId ? 'flex' : 'none' }}
+        >
+          {(() => {
+            const currentWebTab = browserTabs.find((t) => t.id === activeBrowserTabId);
+            const activeRef = activeBrowserTabId ? webviewRefs.current[activeBrowserTabId] : null;
+            return (
+              <div className="webview-bar">
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    type="button"
+                    className="icon-nav"
+                    aria-label="뒤로"
+                    onClick={() => activeRef?.canGoBack?.() && activeRef.goBack()}
+                  >
+                    <ArrowLeft size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-nav"
+                    aria-label="앞으로"
+                    onClick={() => activeRef?.canGoForward?.() && activeRef.goForward()}
+                  >
+                    <ArrowRight size={14} />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-nav"
+                    aria-label="새로고침"
+                    onClick={() => activeRef?.reload?.()}
+                  >
+                    <RotateCw size={14} />
+                  </button>
+                </div>
+                <span className="webview-url muted">
+                  {currentWebTab ? `${currentWebTab.title} · ${currentWebTab.url}` : ''}
+                </span>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {currentWebTab && (
+                    <button
+                      type="button"
+                      className="pill-btn"
+                      style={{ padding: '4px 10px', fontSize: 12 }}
+                      onClick={() => window.electronAPI?.openExternal(currentWebTab.url)}
+                    >
+                      <ExternalLink size={12} />
+                      <span>크롬으로 열기</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="pill-btn"
+                    style={{ padding: '4px 10px', fontSize: 12 }}
+                    onClick={() => selectBrowserTab(null)}
+                  >
+                    플래너로
+                  </button>
+                  {currentWebTab && (
+                    <button
+                      type="button"
+                      className="icon-nav"
+                      aria-label="탭 닫기"
+                      onClick={() => closeBrowserTab(currentWebTab.id)}
+                    >
+                      <X size={14} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
+
+          <div className="webview-stage">
+            {browserTabs.map((bt) => (
+              <webview
+                key={bt.id}
+                ref={(el: any) => {
+                  if (el) webviewRefs.current[bt.id] = el;
+                  else delete webviewRefs.current[bt.id];
+                }}
+                src={bt.url}
+                partition="persist:planner-web"
+                allowpopups={true}
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: bt.id === activeBrowserTabId ? 'flex' : 'none',
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <main
+        key={activeTab}
+        className="page-transition"
+        style={{ display: activeBrowserTabId ? 'none' : undefined }}
+      >
         {activeTab === 'today' && <TodayPage />}
         {activeTab === 'calendar' && <CalendarPage />}
         {activeTab === 'timetable' && <TimetablePage />}

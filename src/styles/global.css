@@ -1814,3 +1814,70 @@ button {
 .admin-table tbody tr:hover {
   background: var(--surface-subtle);
 }
+
+/* 앱 내 크롬 스타일 웹 탭 & 웹뷰 컨테이너 */
+.tabs-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--line);
+  margin: 0 4px;
+  align-self: center;
+}
+
+.web-tab {
+  padding: 4px 8px 4px 11px;
+  gap: 6px;
+}
+
+.web-tab-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.web-tab-close {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.web-tab-close:hover {
+  background: var(--surface-subtle);
+  color: var(--danger);
+}
+
+.webview-shell {
+  padding: 0;
+  overflow: hidden;
+  flex-direction: column;
+  height: calc(100vh - 135px);
+  min-height: 540px;
+}
+
+.webview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  background: var(--surface-subtle);
+  border-bottom: 1px solid var(--line);
+}
+
+.webview-url {
+  flex: 1;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.webview-stage {
+  flex: 1;
+  min-height: 0;
+  background: #ffffff;
+}

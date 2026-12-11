@@ -53,7 +53,8 @@ function createWindow() {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true,
+      sandbox: false,
+      webviewTag: true,
     },
   });
 
@@ -70,6 +71,19 @@ function createWindow() {
     return { action: 'deny' };
   });
 }
+
+app.on('web-contents-created', (_event, contents) => {
+  if (contents.getType() === 'webview') {
+    const cleanUa = contents.getUserAgent().replace(/\s*Electron\/[^\s]+/g, '');
+    contents.setUserAgent(cleanUa);
+    contents.setWindowOpenHandler(({ url }) => {
+      if (url.startsWith('https://') || url.startsWith('http://')) {
+        contents.loadURL(url);
+      }
+      return { action: 'deny' };
+    });
+  }
+});
 
 app.whenReady().then(() => {
   ipcMain.handle('planner:getAppInfo', () => ({

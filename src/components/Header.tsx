@@ -3,6 +3,7 @@ import {
   Bell,
   Calendar,
   CheckCircle2,
+  Globe,
   GraduationCap,
   LogIn,
   LogOut,
@@ -12,6 +13,7 @@ import {
   Shield,
   Terminal,
   Wallet,
+  X,
 } from 'lucide-react';
 import { OFFICIAL_NOTICES } from '../data/notices';
 import { SEEN_NOTICE_KEY } from '../pages/NoticesPage';
@@ -39,6 +41,10 @@ export const Header: React.FC<HeaderProps> = ({
   const {
     activeTab,
     setActiveTab,
+    browserTabs,
+    activeBrowserTabId,
+    selectBrowserTab,
+    closeBrowserTab,
     authUser,
     config,
     loginGoogle,
@@ -89,7 +95,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="topbar">
-      <button className="brand-btn" onClick={() => setActiveTab('today')}>
+      <button
+        className="brand-btn"
+        onClick={() => {
+          selectBrowserTab(null);
+          setActiveTab('today');
+        }}
+      >
         <span className="brand-dot">P</span>
         <span>Planner</span>
       </button>
@@ -98,13 +110,46 @@ export const Header: React.FC<HeaderProps> = ({
         {visibleTabs.map((t) => (
           <button
             key={t.key}
-            className={`tab-btn ${activeTab === t.key ? 'active' : ''}`}
-            onClick={() => setActiveTab(t.key)}
-            aria-current={activeTab === t.key ? 'page' : undefined}
+            className={`tab-btn ${!activeBrowserTabId && activeTab === t.key ? 'active' : ''}`}
+            onClick={() => {
+              selectBrowserTab(null);
+              setActiveTab(t.key);
+            }}
+            aria-current={!activeBrowserTabId && activeTab === t.key ? 'page' : undefined}
           >
             {t.icon}
             <span>{t.label}</span>
           </button>
+        ))}
+
+        {browserTabs.length > 0 && <span className="tabs-divider" aria-hidden="true" />}
+
+        {browserTabs.map((bt) => (
+          <div
+            key={bt.id}
+            className={`tab-btn web-tab ${activeBrowserTabId === bt.id ? 'active' : ''}`}
+          >
+            <button
+              type="button"
+              className="web-tab-main"
+              onClick={() => selectBrowserTab(bt.id)}
+              title={bt.url}
+            >
+              <Globe size={13} />
+              <span>{bt.title}</span>
+            </button>
+            <button
+              type="button"
+              className="web-tab-close"
+              aria-label={`${bt.title} 탭 닫기`}
+              onClick={(e) => {
+                e.stopPropagation();
+                closeBrowserTab(bt.id);
+              }}
+            >
+              <X size={12} />
+            </button>
+          </div>
         ))}
       </nav>
 
@@ -142,7 +187,10 @@ export const Header: React.FC<HeaderProps> = ({
         {/* 상단 피드백 퀵 버튼 */}
         <button
           className="pill-btn feedback-quick"
-          onClick={() => setActiveTab('feedback')}
+          onClick={() => {
+            selectBrowserTab(null);
+            setActiveTab('feedback');
+          }}
           title="피드백 보내기"
         >
           <MessageSquarePlus size={14} />

@@ -116,6 +116,7 @@ export const TodayPage: React.FC = () => {
     selectedDate,
     setSelectedDate,
     setActiveTab,
+    openBrowserTab,
     addEvent,
     toggleEventDone,
     deleteEvent,
@@ -525,9 +526,9 @@ export const TodayPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className={`quick-link-btn ${link.cls}`}
                 onClick={(e) => {
-                  if (window.electronAPI?.openInAppBrowser) {
+                  if (window.electronAPI?.isDesktop) {
                     e.preventDefault();
-                    window.electronAPI.openInAppBrowser(link.href, link.label);
+                    openBrowserTab(link.href, link.label);
                   }
                 }}
               >
@@ -548,9 +549,9 @@ export const TodayPage: React.FC = () => {
                 rel="noopener noreferrer"
                 className={`quick-link-btn ${link.cls}`}
                 onClick={(e) => {
-                  if (window.electronAPI?.openInAppBrowser) {
+                  if (window.electronAPI?.isDesktop) {
                     e.preventDefault();
-                    window.electronAPI.openInAppBrowser(link.href, link.label);
+                    openBrowserTab(link.href, link.label);
                   }
                 }}
               >
