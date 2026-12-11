@@ -6,12 +6,23 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v034',
+    version: 'v0.3.4',
+    category: '업데이트',
+    title: '데스크톱 앱 1클릭 업데이트 다운로드 · 자동 실행 지원',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      '업데이트 팝업에서 "지금 업데이트"를 누르면 깃허브 웹페이지를 거치지 않고 앱 안에서 바로 .dmg를 내려받아 자동으로 설치 창을 엽니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v033',
     version: 'v0.3.3',
     category: '업데이트',
     title: '데스크톱(.dmg) 로그인 버튼 제거 및 업데이트 안내 팝업 개선',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       'Mac 데스크톱 앱에서는 로그인 없이 바로 로컬 폴더에 저장되도록 상단 로그인 버튼을 제거했습니다.',
       '새 버전이 출시되면 앱 실행 시 업데이트 다운로드 팝업이 바로 안내되도록 개선했습니다.',

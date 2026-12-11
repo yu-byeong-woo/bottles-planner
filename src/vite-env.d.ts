@@ -13,7 +13,16 @@ export interface ElectronAPI {
     currentVersion: string;
     latestVersion?: string;
     releaseUrl?: string;
+    dmgUrl?: string | null;
+    dmgName?: string | null;
   }>;
+  downloadAndOpenUpdate: (
+    dmgUrl: string,
+    dmgName?: string | null
+  ) => Promise<{ ok: boolean; path: string }>;
+  onDownloadProgress: (
+    cb: (progress: { percent: number; received: number; total: number }) => void
+  ) => () => void;
 }
 
 declare global {

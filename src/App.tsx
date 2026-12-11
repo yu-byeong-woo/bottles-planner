@@ -21,21 +21,52 @@ const PlannerAppShell: React.FC = () => {
   const [devOpen, setDevOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
   const [localContinue, setLocalContinue] = useState(() => Boolean(window.electronAPI?.isDesktop));
-  const [updateInfo, setUpdateInfo] = useState<{ latestVersion: string; releaseUrl: string } | null>(
-    null
-  );
+  const [updateInfo, setUpdateInfo] = useState<{
+    latestVersion: string;
+    releaseUrl: string;
+    dmgUrl?: string | null;
+    dmgName?: string | null;
+  } | null>(null);
+  const [downloadPct, setDownloadPct] = useState<number | null>(null);
+  const [downloadErr, setDownloadErr] = useState<string | null>(null);
 
   useEffect(() => {
     if (!window.electronAPI?.isDesktop) return;
+    const unsub = window.electronAPI.onDownloadProgress((p) => {
+      setDownloadPct(p.percent);
+    });
     window.electronAPI
       .checkUpdate()
       .then((res) => {
         if (res.hasUpdate && res.latestVersion && res.releaseUrl) {
-          setUpdateInfo({ latestVersion: res.latestVersion, releaseUrl: res.releaseUrl });
+          setUpdateInfo({
+            latestVersion: res.latestVersion,
+            releaseUrl: res.releaseUrl,
+            dmgUrl: res.dmgUrl,
+            dmgName: res.dmgName,
+          });
         }
       })
       .catch(() => null);
+    return () => unsub();
   }, []);
+
+  const handleDirectUpdate = async () => {
+    if (!updateInfo) return;
+    if (!updateInfo.dmgUrl || !window.electronAPI?.downloadAndOpenUpdate) {
+      window.electronAPI?.openExternal(updateInfo.releaseUrl);
+      return;
+    }
+    setDownloadErr(null);
+    setDownloadPct(0);
+    try {
+      await window.electronAPI.downloadAndOpenUpdate(updateInfo.dmgUrl, updateInfo.dmgName);
+      setDownloadPct(100);
+    } catch (err) {
+      setDownloadErr(err instanceof Error ? err.message : '다운로드에 실패했습니다.');
+      setDownloadPct(null);
+    }
+  };
 
   if (!ready) {
     return (
@@ -77,23 +108,44 @@ const PlannerAppShell: React.FC = () => {
       />
 
       {updateInfo && (
-        <div className="modal-backdrop" onClick={() => setUpdateInfo(null)}>
+        <div className="modal-backdrop" onClick={() => downloadPct === null && setUpdateInfo(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginTop: 0 }}>새 버전(v{updateInfo.latestVersion}) 업데이트 안내</h2>
+            <h2 style={{ marginTop: 0 }}>새 버전(v{updateInfo.latestVersion}) 업데이트</h2>
             <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
-              새로운 버전이 출시되었습니다! 다운로드 후 기존 <strong>Planner</strong> 앱 위에
-              덮어쓰기(대치)하시면 내 문서 폴더의 데이터는 그대로 유지된 채 최신 버전으로 업데이트됩니다.
+              버튼을 누르면 최신 설치 파일이 바로 다운로드되고 설치 창이 자동으로 열립니다.
+              열린 창에서 기존 <strong>Planner</strong> 위로 드래그해 <strong>대치</strong>하세요.
             </p>
+            {downloadPct !== null && (
+              <div style={{ marginTop: 12 }}>
+                <div className="admin-bar-track">
+                  <div className="admin-bar-fill" style={{ width: `${downloadPct}%` }} />
+                </div>
+                <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
+                  {downloadPct < 100
+                    ? `다운로드 중… ${downloadPct}%`
+                    : '다운로드 완료! 설치 창이 열리면 Applications로 드래그하세요.'}
+                </div>
+              </div>
+            )}
+            {downloadErr && (
+              <p style={{ color: 'var(--danger)', fontSize: 12.5, marginTop: 8 }}>{downloadErr}</p>
+            )}
             <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
-              <button type="button" className="btn-line" onClick={() => setUpdateInfo(null)}>
+              <button
+                type="button"
+                className="btn-line"
+                disabled={downloadPct !== null && downloadPct < 100}
+                onClick={() => setUpdateInfo(null)}
+              >
                 나중에
               </button>
               <button
                 type="button"
                 className="btn-primary"
-                onClick={() => window.electronAPI?.openExternal(updateInfo.releaseUrl)}
+                disabled={downloadPct !== null && downloadPct < 100}
+                onClick={handleDirectUpdate}
               >
-                업데이트 다운로드
+                {downloadPct !== null && downloadPct < 100 ? `받는 중 (${downloadPct}%)` : '지금 업데이트'}
               </button>
             </div>
           </div>

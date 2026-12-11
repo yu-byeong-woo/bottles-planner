@@ -9,4 +9,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   writeJson: (key, payload) => ipcRenderer.invoke('planner:writeJson', key, payload),
   openExternal: (url) => ipcRenderer.invoke('planner:openExternal', url),
   checkUpdate: () => ipcRenderer.invoke('planner:checkUpdate'),
+  downloadAndOpenUpdate: (dmgUrl, dmgName) =>
+    ipcRenderer.invoke('planner:downloadAndOpenUpdate', dmgUrl, dmgName),
+  onDownloadProgress: (cb) => {
+    const handler = (_event, payload) => cb(payload);
+    ipcRenderer.on('planner:downloadProgress', handler);
+    return () => ipcRenderer.removeListener('planner:downloadProgress', handler);
+  },
 });

@@ -130,15 +130,60 @@ app.whenReady().then(() => {
       const data = await res.json();
       const latestVersion = String(data.tag_name || '').replace(/^v/, '');
       if (!latestVersion) return { hasUpdate: false, currentVersion };
+      const assets = Array.isArray(data.assets) ? data.assets : [];
+      const dmgAsset =
+        assets.find((a) => typeof a.name === 'string' && a.name.endsWith('-arm64.dmg')) ||
+        assets.find((a) => typeof a.name === 'string' && a.name.endsWith('.dmg'));
       return {
         hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
         currentVersion,
         latestVersion,
         releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
+        dmgUrl: dmgAsset?.browser_download_url || null,
+        dmgName: dmgAsset?.name || null,
       };
     } catch {
       return { hasUpdate: false, currentVersion };
     }
+  });
+
+  ipcMain.handle('planner:downloadAndOpenUpdate', async (event, dmgUrl, dmgName) => {
+    if (
+      typeof dmgUrl !== 'string' ||
+      (!dmgUrl.startsWith('https://github.com/') &&
+        !dmgUrl.startsWith('https://objects.githubusercontent.com/'))
+    ) {
+      throw new Error('허용되지 않은 다운로드 URL입니다.');
+    }
+    const safeName = path.basename(String(dmgName || 'Planner-update.dmg')).replace(/[^a-zA-Z0-9._-]/g, '_');
+    const destPath = path.join(app.getPath('downloads'), safeName);
+
+    const res = await fetch(dmgUrl, {
+      headers: { 'User-Agent': 'Planner-Desktop' },
+      redirect: 'follow',
+    });
+    if (!res.ok || !res.body) {
+      throw new Error(`다운로드 실패 (${res.status})`);
+    }
+
+    const total = Number(res.headers.get('content-length') || 0);
+    let received = 0;
+    const reader = res.body.getReader();
+    const chunks = [];
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      received += value.byteLength;
+      const percent = total > 0 ? Math.min(100, Math.round((received / total) * 100)) : 0;
+      event.sender.send('planner:downloadProgress', { percent, received, total });
+    }
+
+    const buffer = Buffer.concat(chunks.map((c) => Buffer.from(c)));
+    fs.writeFileSync(destPath, buffer);
+    await shell.openPath(destPath);
+    return { ok: true, path: destPath };
   });
 
   createWindow();
