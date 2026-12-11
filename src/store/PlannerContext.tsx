@@ -113,6 +113,7 @@ interface PlannerContextValue {
   addCourse: (course: Omit<Course, 'id'>) => void;
   deleteCourse: (courseId: string) => void;
   addSemester: (semester: string) => void;
+  deleteSemester: (id: string) => void;
   setActiveTimetable: (id: string) => void;
 
   // 강의노트 (실제 필기 포함)
@@ -737,6 +738,21 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   };
 
+  const deleteSemester = (id: string) => {
+    setConfig((prev) => {
+      if (prev.timetables.length <= 1) return prev;
+      const next = prev.timetables.filter((t) => t.id !== id);
+      const nextActive =
+        prev.activeTimetableId === id ? next[0]?.id || '' : prev.activeTimetableId;
+      return {
+        ...prev,
+        updatedAt: Date.now(),
+        activeTimetableId: nextActive,
+        timetables: next,
+      };
+    });
+  };
+
   const setActiveTimetable = (id: string) =>
     setConfig((prev) => ({ ...prev, updatedAt: Date.now(), activeTimetableId: id }));
 
@@ -1087,6 +1103,7 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         addCourse,
         deleteCourse,
         addSemester,
+        deleteSemester,
         setActiveTimetable,
         selectNote,
         createNote,

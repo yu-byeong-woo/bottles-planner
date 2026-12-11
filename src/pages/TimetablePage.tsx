@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Clock, MapPin, Plus, Trash2, User, X } from 'lucide-react';
 import { usePlanner } from '../store/PlannerContext';
+import { Course } from '../types/schema';
 
 const DAYS = ['월', '화', '수', '목', '금', '토'];
 const PALETTE = [
@@ -31,12 +32,15 @@ interface DraftSlot {
 }
 
 export const TimetablePage: React.FC = () => {
-  const { config, addCourse, deleteCourse, addSemester, setActiveTimetable } = usePlanner();
+  const { config, addCourse, deleteCourse, addSemester, deleteSemester, setActiveTimetable } =
+    usePlanner();
 
   const activeTT =
     config.timetables.find((t) => t.id === config.activeTimetableId) || config.timetables[0];
 
   const [newSem, setNewSem] = useState('');
+  const [deleteSemOpen, setDeleteSemOpen] = useState(false);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [name, setName] = useState('');
   const [professor, setProfessor] = useState('');
   const [room, setRoom] = useState('');
@@ -75,6 +79,26 @@ export const TimetablePage: React.FC = () => {
             </option>
           ))}
         </select>
+
+        <button
+          type="button"
+          className="btn-line"
+          style={{
+            color: config.timetables.length > 1 ? 'var(--danger)' : undefined,
+            borderColor: config.timetables.length > 1 ? 'rgba(239, 68, 68, 0.35)' : undefined,
+            opacity: config.timetables.length <= 1 ? 0.45 : 1,
+          }}
+          disabled={config.timetables.length <= 1}
+          title={
+            config.timetables.length <= 1
+              ? '최소 1개의 학기는 유지해야 합니다'
+              : '현재 선택한 학기 삭제'
+          }
+          onClick={() => setDeleteSemOpen(true)}
+        >
+          <Trash2 size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+          학기 삭제
+        </button>
 
         <form
           style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}
@@ -203,6 +227,16 @@ export const TimetablePage: React.FC = () => {
                         return (
                           <div
                             key={`${course.id}-${i}`}
+                            role="button"
+                            tabIndex={0}
+                            title="클릭하여 수업 세부사항 보기"
+                            onClick={() => setSelectedCourse(course)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedCourse(course);
+                              }
+                            }}
                             style={{
                               position: 'absolute',
                               left: 3,
@@ -218,6 +252,8 @@ export const TimetablePage: React.FC = () => {
                               display: 'flex',
                               flexDirection: 'column',
                               justifyContent: 'space-between',
+                              cursor: 'pointer',
+                              transition: 'transform 0.12s ease, filter 0.12s ease',
                             }}
                           >
                             <div>
@@ -392,7 +428,11 @@ export const TimetablePage: React.FC = () => {
                       flexShrink: 0,
                     }}
                   />
-                  <div className="row-body">
+                  <div
+                    className="row-body"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => setSelectedCourse(c)}
+                  >
                     <span className="row-title">{c.name}</span>
                     <span className="row-sub">
                       {c.slots.map((s) => `${DAYS[s.day]} ${s.startTime}~${s.endTime}`).join(', ')}
@@ -412,6 +452,147 @@ export const TimetablePage: React.FC = () => {
           </section>
         </div>
       </div>
+
+      {/* 학기 삭제 확인 팝업 */}
+      {deleteSemOpen && activeTT && (
+        <div className="modal-backdrop" onClick={() => setDeleteSemOpen(false)}>
+          <div
+            className="modal-box"
+            style={{ width: 'min(420px, 100%)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="card-head">
+              <h2>학기 삭제 확인</h2>
+              <button
+                className="del-btn"
+                onClick={() => setDeleteSemOpen(false)}
+                aria-label="닫기"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p style={{ fontSize: 14, lineHeight: 1.6, marginTop: 4 }}>
+              진짜로 <strong>{activeTT.semester}</strong> 학기를 삭제하시겠습니까?
+            </p>
+            <p className="muted" style={{ fontSize: 12.5, marginTop: 0 }}>
+              이 학기에 등록된 수업 {activeTT.courses.length}개가 모두 삭제되며 복구할 수 없습니다.
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+              <button
+                type="button"
+                className="btn-line"
+                onClick={() => setDeleteSemOpen(false)}
+              >
+                취소
+              </button>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  deleteSemester(activeTT.id);
+                  setDeleteSemOpen(false);
+                }}
+              >
+                삭제하기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 수업 세부 사항 팝업 */}
+      {selectedCourse && (
+        <div className="modal-backdrop" onClick={() => setSelectedCourse(null)}>
+          <div
+            className="modal-box"
+            style={{ width: 'min(420px, 100%)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="card-head">
+              <h2 style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span
+                  style={{
+                    width: 12,
+                    height: 12,
+                    borderRadius: '50%',
+                    background: selectedCourse.color,
+                    display: 'inline-block',
+                  }}
+                />
+                {selectedCourse.name}
+              </h2>
+              <button
+                className="del-btn"
+                onClick={() => setSelectedCourse(null)}
+                aria-label="닫기"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gap: 10,
+                padding: 14,
+                borderRadius: 12,
+                background: 'var(--surface-subtle)',
+                border: '1px solid var(--line)',
+                fontSize: 13.5,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <User size={15} className="muted" />
+                <span className="muted" style={{ minWidth: 56 }}>
+                  교수명
+                </span>
+                <strong>{selectedCourse.professor || '미입력'}</strong>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <MapPin size={15} className="muted" />
+                <span className="muted" style={{ minWidth: 56 }}>
+                  강의실
+                </span>
+                <strong>{selectedCourse.room || '미입력'}</strong>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+                <Clock size={15} className="muted" style={{ marginTop: 2 }} />
+                <span className="muted" style={{ minWidth: 56 }}>
+                  수업시간
+                </span>
+                <div style={{ display: 'grid', gap: 4 }}>
+                  {selectedCourse.slots.map((s, idx) => (
+                    <strong key={idx}>
+                      {DAYS[s.day]}요일 {s.startTime} ~ {s.endTime}
+                    </strong>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginTop: 16 }}>
+              <button
+                type="button"
+                className="btn-danger"
+                onClick={() => {
+                  deleteCourse(selectedCourse.id);
+                  setSelectedCourse(null);
+                }}
+              >
+                <Trash2 size={14} style={{ verticalAlign: 'middle', marginRight: 4 }} />
+                수업 삭제
+              </button>
+              <button
+                type="button"
+                className="btn-line"
+                onClick={() => setSelectedCourse(null)}
+              >
+                닫기
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

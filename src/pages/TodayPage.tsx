@@ -3,8 +3,10 @@ import {
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
+  Globe,
   GraduationCap,
   Instagram,
+  LayoutGrid,
   LocateFixed,
   MapPin,
   RefreshCw,
@@ -31,6 +33,7 @@ import {
   addDays,
   formatMd,
   formatMdw,
+  getDayToneClass,
   parseDate,
   shiftMonth,
   sundayWeekStart,
@@ -504,33 +507,55 @@ export const TodayPage: React.FC = () => {
         </div>
 
         <div className="hero-quick-links" aria-label="바로가기">
-          <a
-            href="https://www.wku.ac.kr"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="quick-link-btn school"
-          >
-            <GraduationCap size={16} />
-            <span>학교</span>
-          </a>
-          <a
-            href="https://www.instagram.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="quick-link-btn insta"
-          >
-            <Instagram size={16} />
-            <span>인스타</span>
-          </a>
-          <a
-            href="https://www.youtube.com"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="quick-link-btn youtube"
-          >
-            <Youtube size={16} />
-            <span>유튜브</span>
-          </a>
+          <div className="quick-link-row">
+            <a
+              href="https://www.wku.ac.kr"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="quick-link-btn school"
+            >
+              <GraduationCap size={15} />
+              <span>학교</span>
+            </a>
+            <a
+              href="https://lxp.wku.ac.kr/home/view/std/dashBoard"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="quick-link-btn waffle"
+            >
+              <LayoutGrid size={15} />
+              <span>와플if</span>
+            </a>
+            <a
+              href="https://www.google.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="quick-link-btn google"
+            >
+              <Globe size={15} />
+              <span>구글</span>
+            </a>
+          </div>
+          <div className="quick-link-row">
+            <a
+              href="https://www.instagram.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="quick-link-btn insta"
+            >
+              <Instagram size={15} />
+              <span>인스타</span>
+            </a>
+            <a
+              href="https://www.youtube.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="quick-link-btn youtube"
+            >
+              <Youtube size={15} />
+              <span>유튜브</span>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -567,7 +592,7 @@ export const TodayPage: React.FC = () => {
           </button>
           {selectedDate !== today && (
             <button className="pill-btn" onClick={() => setSelectedDate(today)}>
-              오늘로
+              Now
             </button>
           )}
 
@@ -599,7 +624,7 @@ export const TodayPage: React.FC = () => {
                 {SUN_WEEKDAYS.map((w, i) => (
                   <div
                     key={w}
-                    className={i === 0 ? 'red' : 'muted'}
+                    className={i === 0 ? 'red' : i === 6 ? 'sat' : 'muted'}
                     style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, paddingBottom: 4 }}
                   >
                     {w}
@@ -611,11 +636,13 @@ export const TodayPage: React.FC = () => {
                   return Array.from({ length: 42 }, (_, idx) => {
                     const d = addDays(gridStart, idx);
                     const inMonth = d.slice(0, 7) === pickerYm;
+                    const tone = getDayToneClass(d);
                     return (
                       <button
                         key={d}
                         type="button"
-                        className={`mini-cal-day ${d === selectedDate ? 'selected' : ''} ${d === today ? 'today' : ''} ${!inMonth ? 'outside' : ''}`}
+                        title={HOLIDAYS[d] || undefined}
+                        className={`mini-cal-day ${tone} ${d === selectedDate ? 'selected' : ''} ${d === today ? 'today' : ''} ${!inMonth ? 'outside' : ''}`}
                         onClick={() => {
                           setSelectedDate(d);
                           setPickerOpen(false);
@@ -638,7 +665,7 @@ export const TodayPage: React.FC = () => {
                     setPickerOpen(false);
                   }}
                 >
-                  오늘 날짜로 이동
+                  Now
                 </button>
               </div>
             </div>
