@@ -188,12 +188,20 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setReady(true);
         return;
       }
-      const [c, y, ni, sessionUser] = await Promise.all([
+      const [cLocal, yLocal, ni, sessionUser, cDesktop, yDesktop] = await Promise.all([
         loadLocalItem<ConfigData>(storageKeys.config),
         loadLocalItem<YearData>(`${storageKeys.yearPrefix}${currentYear}`),
         loadLocalItem<NotesIndex>(storageKeys.notesIndex),
-        fetchCurrentUser(),
+        window.electronAPI?.isDesktop ? Promise.resolve(null) : fetchCurrentUser(),
+        window.electronAPI?.isDesktop
+          ? window.electronAPI.readJson<ConfigData>('config.json').catch(() => null)
+          : Promise.resolve(null),
+        window.electronAPI?.isDesktop
+          ? window.electronAPI.readJson<YearData>(`year-${currentYear}.json`).catch(() => null)
+          : Promise.resolve(null),
       ]);
+      const c = cDesktop && (!cLocal || cDesktop.updatedAt >= cLocal.updatedAt) ? cDesktop : cLocal;
+      const y = yDesktop && (!yLocal || yDesktop.updatedAt >= yLocal.updatedAt) ? yDesktop : yLocal;
       if (sessionUser) {
         setAuthUser(sessionUser);
       }
@@ -235,6 +243,12 @@ export const PlannerProvider: React.FC<{ children: React.ReactNode }> = ({ child
       await saveLocalItem(storageKeys.notesIndex, notesIndex, pinSecret);
       if (activeNote) {
         await saveLocalItem(`${storageKeys.notePrefix}${activeNote.id}`, activeNote, pinSecret);
+      }
+      if (window.electronAPI?.isDesktop) {
+        await Promise.all([
+          window.electronAPI.writeJson('config.json', config).catch(() => null),
+          window.electronAPI.writeJson(`year-${yearData.year}.json`, yearData).catch(() => null),
+        ]);
       }
     }, 300);
   }, [ready, isLocked, config, yearData, notesIndex, activeNote, pinSecret]);

@@ -28,6 +28,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
   const [pinInput, setPinInput] = useState('');
   const [backupPw, setBackupPw] = useState('');
   const [devEmail, setDevEmail] = useState('');
+  const [desktopInfo, setDesktopInfo] = useState<{ version: string; dataDir: string } | null>(null);
+
+  React.useEffect(() => {
+    if (open && window.electronAPI?.isDesktop) {
+      window.electronAPI
+        .getAppInfo()
+        .then((info) => setDesktopInfo({ version: info.version, dataDir: info.dataDir }))
+        .catch(() => null);
+    }
+  }, [open]);
 
   if (!open) return null;
 
@@ -97,24 +107,56 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
 
         <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '18px 0' }} />
 
-        {/* 클라우드 동기화 & 개발자 테스트 로그인 */}
-        <div style={{ display: 'grid', gap: 8 }}>
-          <strong style={{ fontSize: 14 }}>클라우드 동기화 (Cloudflare D1)</strong>
-          <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>
-            로그인한 계정의 일정·시간표·노트·가계부는 Cloudflare D1에 안전하게 자동 동기화됩니다.
-          </p>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            {(authUser?.mode === 'cloud' || authUser?.mode === 'google') ? (
-              <button className="btn-line" onClick={() => syncWithDrive()}>
-                <RefreshCw size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
-                지금 동기화
+        {/* 클라우드 동기화 & 데스크톱 로컬 폴더 */}
+        {window.electronAPI?.isDesktop ? (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>
+              내 컴퓨터 저장 폴더 (v{desktopInfo?.version || '0.3.2'})
+            </strong>
+            <p className="muted" style={{ fontSize: 12.5, margin: 0, wordBreak: 'break-all' }}>
+              현재 저장 위치: <code>{desktopInfo?.dataDir || '~/Documents/Planner'}</code>
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                className="btn-line"
+                onClick={() => window.electronAPI?.openDataDir()}
+              >
+                폴더 열기
               </button>
-            ) : (
-              <button className="btn-primary" onClick={loginGoogle}>
-                Google 계정 연결 (선택)
+              <button
+                className="btn-primary"
+                onClick={async () => {
+                  const res = await window.electronAPI?.chooseDataDir();
+                  if (res && !res.canceled) {
+                    setDesktopInfo((prev) =>
+                      prev ? { ...prev, dataDir: res.dataDir } : { version: '0.3.2', dataDir: res.dataDir }
+                    );
+                    showToast('저장 폴더가 변경되었습니다.');
+                  }
+                }}
+              >
+                저장 위치 변경
               </button>
-            )}
+            </div>
           </div>
+        ) : (
+          <div style={{ display: 'grid', gap: 8 }}>
+            <strong style={{ fontSize: 14 }}>클라우드 동기화 (Cloudflare D1)</strong>
+            <p className="muted" style={{ fontSize: 12.5, margin: 0 }}>
+              로그인한 계정의 일정·시간표·노트·가계부는 Cloudflare D1에 안전하게 자동 동기화됩니다.
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {(authUser?.mode === 'cloud' || authUser?.mode === 'google') ? (
+                <button className="btn-line" onClick={() => syncWithDrive()}>
+                  <RefreshCw size={14} style={{ marginRight: 4, verticalAlign: 'middle' }} />
+                  지금 동기화
+                </button>
+              ) : (
+                <button className="btn-primary" onClick={loginGoogle}>
+                  Google 계정 연결 (선택)
+                </button>
+              )}
+            </div>
 
           {/* 로컬 개발자 모드 테스트 로그인 (OAuth 미설정 상태에서도 개발자 콘솔 확인 가능) */}
           {import.meta.env.DEV && !authUser?.isDeveloper && (
@@ -146,7 +188,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ open, onClose }) =
               </div>
             </div>
           )}
-        </div>
+          </div>
+        )}
 
         <hr style={{ border: 0, borderTop: '1px solid var(--line)', margin: '18px 0' }} />
 

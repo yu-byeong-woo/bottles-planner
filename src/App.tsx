@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { PlannerProvider, usePlanner } from './store/PlannerContext';
 import { Header } from './components/Header';
 import { LockScreen } from './components/LockScreen';
@@ -20,7 +20,22 @@ const PlannerAppShell: React.FC = () => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [legalOpen, setLegalOpen] = useState(false);
-  const [localContinue, setLocalContinue] = useState(false);
+  const [localContinue, setLocalContinue] = useState(() => Boolean(window.electronAPI?.isDesktop));
+  const [updateInfo, setUpdateInfo] = useState<{ latestVersion: string; releaseUrl: string } | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!window.electronAPI?.isDesktop) return;
+    window.electronAPI
+      .checkUpdate()
+      .then((res) => {
+        if (res.hasUpdate && res.latestVersion && res.releaseUrl) {
+          setUpdateInfo({ latestVersion: res.latestVersion, releaseUrl: res.releaseUrl });
+        }
+      })
+      .catch(() => null);
+  }, []);
 
   if (!ready) {
     return (
@@ -60,6 +75,30 @@ const PlannerAppShell: React.FC = () => {
         onOpenDevConsole={() => setDevOpen(true)}
         onOpenLogin={() => setLocalContinue(false)}
       />
+
+      {updateInfo && (
+        <div className="modal-backdrop" onClick={() => setUpdateInfo(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>새 버전(v{updateInfo.latestVersion}) 업데이트 안내</h2>
+            <p className="muted" style={{ fontSize: 13.5, lineHeight: 1.6 }}>
+              새로운 버전이 출시되었습니다! 다운로드 후 기존 <strong>Planner</strong> 앱 위에
+              덮어쓰기(대치)하시면 내 문서 폴더의 데이터는 그대로 유지된 채 최신 버전으로 업데이트됩니다.
+            </p>
+            <div style={{ display: 'flex', gap: 8, marginTop: 16, justifyContent: 'flex-end' }}>
+              <button type="button" className="btn-line" onClick={() => setUpdateInfo(null)}>
+                나중에
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => window.electronAPI?.openExternal(updateInfo.releaseUrl)}
+              >
+                업데이트 다운로드
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <main key={activeTab} className="page-transition">
         {activeTab === 'today' && <TodayPage />}

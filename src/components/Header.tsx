@@ -157,10 +157,12 @@ export const Header: React.FC<HeaderProps> = ({
         {/* 오른쪽 상단 프로필 */}
         <div className="profile-wrap" ref={menuRef}>
           {!authUser ? (
-            <button className="pill-btn primary" onClick={() => (onOpenLogin ? onOpenLogin() : loginGoogle())}>
-              <LogIn size={14} />
-              <span>로그인</span>
-            </button>
+            !window.electronAPI?.isDesktop && (
+              <button className="pill-btn primary" onClick={() => (onOpenLogin ? onOpenLogin() : loginGoogle())}>
+                <LogIn size={14} />
+                <span>로그인</span>
+              </button>
+            )
           ) : (
             <button
               className="avatar-btn"

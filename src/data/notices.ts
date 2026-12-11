@@ -6,12 +6,24 @@ import { NoticeItem } from '../types/schema';
  */
 export const OFFICIAL_NOTICES: NoticeItem[] = [
   {
+    id: 'notice-2026-12-11-v033',
+    version: 'v0.3.3',
+    category: '업데이트',
+    title: '데스크톱(.dmg) 로그인 버튼 제거 및 업데이트 안내 팝업 개선',
+    createdAt: '2026-12-11',
+    pinned: true,
+    items: [
+      'Mac 데스크톱 앱에서는 로그인 없이 바로 로컬 폴더에 저장되도록 상단 로그인 버튼을 제거했습니다.',
+      '새 버전이 출시되면 앱 실행 시 업데이트 다운로드 팝업이 바로 안내되도록 개선했습니다.',
+    ],
+  },
+  {
     id: 'notice-2026-12-11-v032',
     version: 'v0.3.2',
     category: '업데이트',
     title: '개발자 전용 운영 대시보드 탭 추가 및 UI 디자인 다듬기',
     createdAt: '2026-12-11',
-    pinned: true,
+    pinned: false,
     items: [
       '개발자 계정 로그인 시 가계부 옆에 전용 운영 탭(가입자 수·활성 세션·D1 DB 사용량·최근 가입 현황·피드백)이 표시됩니다.',
       '활성 탭 경계선 및 하단 안내 문구를 현재 클라우드 동기화 구조에 맞게 다듬었습니다.',

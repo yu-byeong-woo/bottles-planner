@@ -1,0 +1,157 @@
+const { app, BrowserWindow, dialog, ipcMain, shell } = require('electron');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SAFE_KEY_RE = /^[a-zA-Z0-9._-]{1,80}\.json$/;
+const GITHUB_REPO = 'yu-byeong-woo/bottles-planner';
+
+function getSettingsPath() {
+  return path.join(app.getPath('userData'), 'planner-settings.json');
+}
+
+function getDataDir() {
+  const settingsPath = getSettingsPath();
+  try {
+    if (fs.existsSync(settingsPath)) {
+      const parsed = JSON.parse(fs.readFileSync(settingsPath, 'utf8'));
+      if (parsed.dataDir && typeof parsed.dataDir === 'string') {
+        fs.mkdirSync(parsed.dataDir, { recursive: true });
+        return parsed.dataDir;
+      }
+    }
+  } catch {
+    // ignore corrupted settings file
+  }
+  const fallbackDir = path.join(app.getPath('documents'), 'Planner');
+  fs.mkdirSync(fallbackDir, { recursive: true });
+  return fallbackDir;
+}
+
+function setDataDir(dirPath) {
+  fs.mkdirSync(dirPath, { recursive: true });
+  fs.writeFileSync(getSettingsPath(), JSON.stringify({ dataDir: dirPath }, null, 2), 'utf8');
+}
+
+function compareSemver(a, b) {
+  const pa = a.replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/, '').split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i += 1) {
+    if ((pa[i] || 0) > (pb[i] || 0)) return 1;
+    if ((pa[i] || 0) < (pb[i] || 0)) return -1;
+  }
+  return 0;
+}
+
+function createWindow() {
+  const win = new BrowserWindow({
+    width: 1280,
+    height: 840,
+    minWidth: 900,
+    minHeight: 620,
+    title: 'Planner',
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
+  if (process.env.ELECTRON_DEV === '1') {
+    win.loadURL('http://localhost:5173');
+  } else {
+    win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  }
+
+  win.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      shell.openExternal(url);
+    }
+    return { action: 'deny' };
+  });
+}
+
+app.whenReady().then(() => {
+  ipcMain.handle('planner:getAppInfo', () => ({
+    version: app.getVersion(),
+    dataDir: getDataDir(),
+    platform: process.platform,
+  }));
+
+  ipcMain.handle('planner:chooseDataDir', async () => {
+    const res = await dialog.showOpenDialog({
+      title: '플래너 데이터 저장 폴더 선택',
+      defaultPath: getDataDir(),
+      properties: ['openDirectory', 'createDirectory'],
+    });
+    if (res.canceled || !res.filePaths[0]) {
+      return { canceled: true, dataDir: getDataDir() };
+    }
+    setDataDir(res.filePaths[0]);
+    return { canceled: false, dataDir: res.filePaths[0] };
+  });
+
+  ipcMain.handle('planner:readJson', (_event, key) => {
+    if (!SAFE_KEY_RE.test(String(key || ''))) {
+      throw new Error('잘못된 파일 이름입니다.');
+    }
+    const target = path.join(getDataDir(), key);
+    if (!fs.existsSync(target)) return null;
+    return JSON.parse(fs.readFileSync(target, 'utf8'));
+  });
+
+  ipcMain.handle('planner:writeJson', (_event, key, payload) => {
+    if (!SAFE_KEY_RE.test(String(key || ''))) {
+      throw new Error('잘못된 파일 이름입니다.');
+    }
+    const target = path.join(getDataDir(), key);
+    fs.writeFileSync(target, JSON.stringify(payload, null, 2), 'utf8');
+    return { ok: true, path: target };
+  });
+
+  ipcMain.handle('planner:openDataDir', () => {
+    return shell.openPath(getDataDir());
+  });
+
+  ipcMain.handle('planner:openExternal', (_event, url) => {
+    if (typeof url === 'string' && (url.startsWith('https://') || url.startsWith('http://'))) {
+      return shell.openExternal(url);
+    }
+    return false;
+  });
+
+  ipcMain.handle('planner:checkUpdate', async () => {
+    const currentVersion = app.getVersion();
+    try {
+      const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
+        headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Planner-Desktop' },
+      });
+      if (!res.ok) return { hasUpdate: false, currentVersion };
+      const data = await res.json();
+      const latestVersion = String(data.tag_name || '').replace(/^v/, '');
+      if (!latestVersion) return { hasUpdate: false, currentVersion };
+      return {
+        hasUpdate: compareSemver(latestVersion, currentVersion) > 0,
+        currentVersion,
+        latestVersion,
+        releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases/latest`,
+      };
+    } catch {
+      return { hasUpdate: false, currentVersion };
+    }
+  });
+
+  createWindow();
+
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow();
+    }
+  });
+});
+
+app.on('window-all-closed', () => {
+  if (process.platform !== 'darwin') {
+    app.quit();
+  }
+});
