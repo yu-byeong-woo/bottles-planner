@@ -120,6 +120,29 @@ app.whenReady().then(() => {
     return false;
   });
 
+  ipcMain.handle('planner:openInAppBrowser', (_event, url, title) => {
+    if (typeof url !== 'string' || (!url.startsWith('https://') && !url.startsWith('http://'))) {
+      return false;
+    }
+    const child = new BrowserWindow({
+      width: 1180,
+      height: 800,
+      minWidth: 640,
+      minHeight: 480,
+      title: typeof title === 'string' && title ? `Planner — ${title}` : 'Planner',
+      webPreferences: {
+        partition: 'persist:planner-web',
+        contextIsolation: true,
+        nodeIntegration: false,
+        sandbox: true,
+      },
+    });
+    const cleanUa = child.webContents.getUserAgent().replace(/\s*Electron\/[^\s]+/g, '');
+    child.webContents.setUserAgent(cleanUa);
+    child.loadURL(url);
+    return true;
+  });
+
   ipcMain.handle('planner:checkUpdate', async () => {
     const currentVersion = app.getVersion();
     try {

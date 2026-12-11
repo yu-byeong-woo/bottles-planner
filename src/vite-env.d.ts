@@ -8,6 +8,7 @@ export interface ElectronAPI {
   readJson: <T = unknown>(key: string) => Promise<T | null>;
   writeJson: (key: string, payload: unknown) => Promise<{ ok: boolean; path: string }>;
   openExternal: (url: string) => Promise<boolean>;
+  openInAppBrowser: (url: string, title?: string) => Promise<boolean>;
   checkUpdate: () => Promise<{
     hasUpdate: boolean;
     currentVersion: string;

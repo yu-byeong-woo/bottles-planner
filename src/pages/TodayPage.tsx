@@ -295,7 +295,7 @@ export const TodayPage: React.FC = () => {
 
   const greet =
     selectedDate !== today
-      ? `${formatMd(selectedDate)}의 계획`
+      ? formatMd(selectedDate)
       : hr < 12
         ? '좋은 아침입니다'
         : hr < 18
@@ -508,53 +508,56 @@ export const TodayPage: React.FC = () => {
 
         <div className="hero-quick-links" aria-label="바로가기">
           <div className="quick-link-row">
-            <a
-              href="https://www.wku.ac.kr"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quick-link-btn school"
-            >
-              <GraduationCap size={15} />
-              <span>학교</span>
-            </a>
-            <a
-              href="https://lxp.wku.ac.kr/home/view/std/dashBoard"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quick-link-btn waffle"
-            >
-              <LayoutGrid size={15} />
-              <span>와플if</span>
-            </a>
-            <a
-              href="https://www.google.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quick-link-btn google"
-            >
-              <Globe size={15} />
-              <span>구글</span>
-            </a>
+            {[
+              { label: '학교', href: 'https://www.wku.ac.kr', cls: 'school', icon: <GraduationCap size={15} /> },
+              {
+                label: '와플i',
+                href: 'https://lxp.wku.ac.kr/home/view/std/dashBoard',
+                cls: 'waffle',
+                icon: <LayoutGrid size={15} />,
+              },
+              { label: '구글', href: 'https://www.google.com', cls: 'google', icon: <Globe size={15} /> },
+            ].map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`quick-link-btn ${link.cls}`}
+                onClick={(e) => {
+                  if (window.electronAPI?.openInAppBrowser) {
+                    e.preventDefault();
+                    window.electronAPI.openInAppBrowser(link.href, link.label);
+                  }
+                }}
+              >
+                {link.icon}
+                <span>{link.label}</span>
+              </a>
+            ))}
           </div>
           <div className="quick-link-row">
-            <a
-              href="https://www.instagram.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quick-link-btn insta"
-            >
-              <Instagram size={15} />
-              <span>인스타</span>
-            </a>
-            <a
-              href="https://www.youtube.com"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="quick-link-btn youtube"
-            >
-              <Youtube size={15} />
-              <span>유튜브</span>
-            </a>
+            {[
+              { label: '인스타', href: 'https://www.instagram.com', cls: 'insta', icon: <Instagram size={15} /> },
+              { label: '유튜브', href: 'https://www.youtube.com', cls: 'youtube', icon: <Youtube size={15} /> },
+            ].map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`quick-link-btn ${link.cls}`}
+                onClick={(e) => {
+                  if (window.electronAPI?.openInAppBrowser) {
+                    e.preventDefault();
+                    window.electronAPI.openInAppBrowser(link.href, link.label);
+                  }
+                }}
+              >
+                {link.icon}
+                <span>{link.label}</span>
+              </a>
+            ))}
           </div>
         </div>
       </section>
